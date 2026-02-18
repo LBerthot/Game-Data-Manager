@@ -1,0 +1,503 @@
+/* Game Data Manager - Modern Dark Theme */
+
+/* Root Variables */
+.root {
+    -fx-base: #2b2b2b;
+    -fx-background: #1e1e1e;
+    -fx-control-inner-background: #2d2d2d;
+    -fx-control-inner-background-alt: #353535;
+    -fx-accent: #4a9eff;
+    -fx-focus-color: #4a9eff;
+    -fx-faint-focus-color: #4a9eff22;
+    -fx-text-base-color: #e0e0e0;
+    -fx-text-fill: #e0e0e0;
+    
+    -primary-color: #4a9eff;
+    -secondary-color: #6c5ce7;
+    -success-color: #00b894;
+    -warning-color: #fdcb6e;
+    -danger-color: #e74c3c;
+    -info-color: #74b9ff;
+    
+    -tier1-color: #95a5a6;
+    -tier2-color: #27ae60;
+    -tier3-color: #3498db;
+    -tier4-color: #9b59b6;
+    -tier5-color: #e67e22;
+    -tier6-color: #e74c3c;
+    
+    -surface-color: #2d2d2d;
+    -surface-hover: #3d3d3d;
+    -border-color: #404040;
+}
+
+/* Main Container */
+.main-container {
+    -fx-background-color: -fx-background;
+    -fx-padding: 0;
+}
+
+/* Navigation Sidebar */
+.sidebar {
+    -fx-background-color: #252525;
+    -fx-padding: 10;
+    -fx-spacing: 5;
+    -fx-min-width: 200;
+    -fx-max-width: 200;
+}
+
+.sidebar-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #b0b0b0;
+    -fx-font-size: 14px;
+    -fx-padding: 12 20;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER_LEFT;
+    -fx-max-width: infinity;
+    -fx-background-radius: 8;
+}
+
+.sidebar-button:hover {
+    -fx-background-color: -surface-hover;
+    -fx-text-fill: white;
+}
+
+.sidebar-button:selected,
+.sidebar-button.active {
+    -fx-background-color: -primary-color;
+    -fx-text-fill: white;
+}
+
+.sidebar-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-padding: 15 10 20 10;
+}
+
+/* Content Area */
+.content-area {
+    -fx-background-color: -fx-background;
+    -fx-padding: 20;
+}
+
+.content-header {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-padding: 0 0 20 0;
+}
+
+/* Cards */
+.card {
+    -fx-background-color: -surface-color;
+    -fx-background-radius: 12;
+    -fx-padding: 20;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 10, 0, 0, 2);
+}
+
+.card-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-padding: 0 0 10 0;
+}
+
+/* Buttons */
+.button {
+    -fx-background-color: -surface-color;
+    -fx-text-fill: -fx-text-base-color;
+    -fx-padding: 10 20;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+    -fx-font-size: 13px;
+}
+
+.button:hover {
+    -fx-background-color: -surface-hover;
+}
+
+.button-primary {
+    -fx-background-color: -primary-color;
+    -fx-text-fill: white;
+}
+
+.button-primary:hover {
+    -fx-background-color: derive(-primary-color, -10%);
+}
+
+.button-success {
+    -fx-background-color: -success-color;
+    -fx-text-fill: white;
+}
+
+.button-success:hover {
+    -fx-background-color: derive(-success-color, -10%);
+}
+
+.button-danger {
+    -fx-background-color: -danger-color;
+    -fx-text-fill: white;
+}
+
+.button-danger:hover {
+    -fx-background-color: derive(-danger-color, -10%);
+}
+
+.button-warning {
+    -fx-background-color: -warning-color;
+    -fx-text-fill: #2d2d2d;
+}
+
+/* Text Fields */
+.text-field, .text-area {
+    -fx-background-color: #1a1a1a;
+    -fx-text-fill: -fx-text-base-color;
+    -fx-prompt-text-fill: #666666;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 10;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused, .text-area:focused {
+    -fx-border-color: -primary-color;
+    -fx-background-color: #1a1a1a;
+}
+
+/* ComboBox */
+.combo-box {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-text-base-color;
+    -fx-padding: 8;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: -surface-color;
+    -fx-border-color: -border-color;
+}
+
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: -surface-hover;
+}
+
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: -primary-color;
+}
+
+/* TableView */
+.table-view {
+    -fx-background-color: -surface-color;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #252525;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -border-color transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #b0b0b0;
+    -fx-font-weight: bold;
+    -fx-padding: 10;
+}
+
+.table-view .table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #333333 transparent;
+}
+
+.table-view .table-row-cell:odd {
+    -fx-background-color: #2a2a2a;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: derive(-primary-color, -50%);
+}
+
+.table-view .table-row-cell:hover {
+    -fx-background-color: -surface-hover;
+}
+
+.table-view .table-cell {
+    -fx-text-fill: -fx-text-base-color;
+    -fx-padding: 10;
+}
+
+/* ScrollPane */
+.scroll-pane {
+    -fx-background-color: transparent;
+}
+
+.scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #555555;
+    -fx-background-radius: 4;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #666666;
+}
+
+.scroll-bar .increment-button, .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-shape: "";
+    -fx-padding: 0;
+}
+
+/* TabPane */
+.tab-pane {
+    -fx-tab-min-height: 40;
+}
+
+.tab-pane .tab-header-area {
+    -fx-background-color: #252525;
+    -fx-padding: 5 10 0 10;
+}
+
+.tab-pane .tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8 8 0 0;
+    -fx-padding: 10 20;
+}
+
+.tab-pane .tab:selected {
+    -fx-background-color: -surface-color;
+}
+
+.tab-pane .tab .tab-label {
+    -fx-text-fill: #b0b0b0;
+}
+
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: white;
+}
+
+.tab-pane .tab-content-area {
+    -fx-background-color: -surface-color;
+}
+
+/* Labels */
+.label {
+    -fx-text-fill: -fx-text-base-color;
+}
+
+.label-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.label-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #888888;
+}
+
+/* Tier Colors */
+.tier-1 { -fx-background-color: -tier1-color; -fx-text-fill: white; }
+.tier-2 { -fx-background-color: -tier2-color; -fx-text-fill: white; }
+.tier-3 { -fx-background-color: -tier3-color; -fx-text-fill: white; }
+.tier-4 { -fx-background-color: -tier4-color; -fx-text-fill: white; }
+.tier-5 { -fx-background-color: -tier5-color; -fx-text-fill: white; }
+.tier-6 { -fx-background-color: -tier6-color; -fx-text-fill: white; }
+
+.tier-badge {
+    -fx-padding: 4 10;
+    -fx-background-radius: 12;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* Status Badges */
+.badge {
+    -fx-padding: 4 10;
+    -fx-background-radius: 12;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.badge-success {
+    -fx-background-color: -success-color;
+    -fx-text-fill: white;
+}
+
+.badge-warning {
+    -fx-background-color: -warning-color;
+    -fx-text-fill: #2d2d2d;
+}
+
+.badge-danger {
+    -fx-background-color: -danger-color;
+    -fx-text-fill: white;
+}
+
+/* TreeView */
+.tree-view {
+    -fx-background-color: -surface-color;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+}
+
+.tree-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-text-base-color;
+    -fx-padding: 8;
+}
+
+.tree-cell:selected {
+    -fx-background-color: derive(-primary-color, -50%);
+}
+
+.tree-cell:hover {
+    -fx-background-color: -surface-hover;
+}
+
+/* Dialog */
+.dialog-pane {
+    -fx-background-color: -surface-color;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+}
+
+.dialog-pane .header-panel {
+    -fx-background-color: #252525;
+}
+
+.dialog-pane .content {
+    -fx-padding: 20;
+}
+
+/* Tooltips */
+.tooltip {
+    -fx-background-color: #404040;
+    -fx-text-fill: white;
+    -fx-padding: 10;
+    -fx-background-radius: 6;
+    -fx-font-size: 12px;
+}
+
+/* Progress Indicators */
+.progress-bar {
+    -fx-background-color: #1a1a1a;
+    -fx-background-radius: 4;
+}
+
+.progress-bar .bar {
+    -fx-background-color: -primary-color;
+    -fx-background-radius: 4;
+}
+
+/* CheckBox */
+.check-box {
+    -fx-text-fill: -fx-text-base-color;
+}
+
+.check-box .box {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.check-box:selected .box {
+    -fx-background-color: -primary-color;
+    -fx-border-color: -primary-color;
+}
+
+.check-box:selected .mark {
+    -fx-background-color: white;
+}
+
+/* Separator */
+.separator {
+    -fx-background-color: -border-color;
+}
+
+/* Search Box */
+.search-box {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-padding: 8 15;
+}
+
+/* Stats Card */
+.stats-card {
+    -fx-background-color: -surface-color;
+    -fx-background-radius: 12;
+    -fx-padding: 20;
+    -fx-min-width: 150;
+}
+
+.stats-value {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -primary-color;
+}
+
+.stats-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: #888888;
+}
+
+/* Form Layout */
+.form-group {
+    -fx-spacing: 8;
+}
+
+.form-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #b0b0b0;
+    -fx-font-weight: bold;
+}
+
+/* Action Bar */
+.action-bar {
+    -fx-background-color: #252525;
+    -fx-padding: 10 20;
+    -fx-spacing: 10;
+}
+
+/* Empty State */
+.empty-state {
+    -fx-alignment: center;
+    -fx-padding: 40;
+}
+
+.empty-state-icon {
+    -fx-font-size: 48px;
+    -fx-text-fill: #555555;
+}
+
+.empty-state-text {
+    -fx-font-size: 16px;
+    -fx-text-fill: #888888;
+}

@@ -1,0 +1,285 @@
+/* Dark Theme */
+
+.root {
+    -fx-base: #1e1e2e;
+    -fx-background: #1e1e2e;
+    -fx-control-inner-background: #2d2d3d;
+    -fx-text-fill: #e0e0e0;
+    -fx-accent: #4a9eff;
+    -fx-focus-color: #4a9eff;
+    -fx-faint-focus-color: transparent;
+}
+
+/* Sidebar */
+.sidebar {
+    -fx-background-color: #3d3d4d;
+}
+
+.sidebar-title {
+    -fx-text-fill: #4a9eff;
+}
+
+.nav-button{
+    -fx-background-color: transparent;
+    -fx-text-fill: #a0a0a0;
+}
+
+.nav-button:hover {
+    -fx-background-color: #2d2d3d;
+    -fx-text-fill: #ffffff;
+}
+
+.nav-button:selected, .nav-button.active{
+    -fx-background-color: #4a9eff;
+    -fx-text-fill: #ffffff;
+}
+
+/* Content area */
+.content-area {
+    -fx-background-color: #1e1e2e;
+}
+
+.content-header {
+    -fx-text-fill: #ffffff;
+}
+
+/* Cards */
+.card {
+    -fx-background-color: #2d2d3d;
+    -fx-effect: dropshadow(gaussian, rgba(255, 255, 255, 0.08), 8, 0, 0, 2);
+}
+
+.card-title {
+    -fx-text-fill: #ffffff;
+}
+
+/* Stats cards */
+.stats-card {
+    -fx-background-color: #2d2d3d;
+    -fx-effect: dropshadow(gaussian, rgba(255, 255, 255, 0.08), 8, 0, 0, 2);
+}
+
+.stats-label {
+    -fx-text-fill: #a0a0a0;
+}
+
+/* Buttons */
+.button {
+    -fx-background-color: #3d3d4d;
+    -fx-text-fill: #e0e0e0;
+}
+
+.button:hover {
+    -fx-background-color: #4d4d5d;
+}
+
+.button-primary {
+    -fx-background-color: #4a9eff;
+    -fx-text-fill: white;
+}
+
+.button-primary:hover {
+    -fx-background-color: #3a8eef;
+}
+
+.button-danger {
+    -fx-background-color: #e74c3c;
+    -fx-text-fill: white;
+}
+
+.button-danger:hover {
+    -fx-background-color: #c0392b;
+}
+
+/* Text fields */
+.text-field, .text-area {
+    -fx-background-color: #2d2d3d;
+    -fx-text-fill: #e0e0e0;
+    -fx-prompt-text-fill: #707070;
+    -fx-border-color: #3d3d4d;
+    -fx-border-radius: 6;
+}
+
+.text-field:focused, .text-area:focused {
+    -fx-border-color: #4a9eff;
+}
+
+/* Tables */
+.table-view {
+    -fx-background-color: #2d2d3d;
+    -fx-border-color: #3d3d4d;
+}
+
+.table-view .column-header {
+    -fx-background-color: #252535;
+    -fx-text-fill: #a0a0a0;
+}
+
+.table-view .table-row-cell {
+    -fx-background-color: #2d2d3d;
+}
+
+.table-view .table-row-cell:odd {
+    -fx-background-color: #252535;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: #4a9eff;
+}
+
+.table-view .table-row-cell:hover {
+    -fx-background-color: #3d3d4d;
+}
+
+.table-view .table-row-cell:selected:hover {
+    -fx-background-color: #5aafff;
+}
+
+.table-view .table-cell {
+    -fx-text-fill: #e0e0e0;
+}
+
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: white;
+}
+
+/* Placeholder for empty tables */
+.table-view .placeholder .label {
+    -fx-text-fill: #707070;
+}
+
+/* Combo boxes */
+.combo-box {
+    -fx-background-color: #2d2d3d;
+    -fx-border-color: #3d3d4d;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #e0e0e0;
+    -fx-background-color: transparent;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #2d2d3d;
+}
+
+.combo-box-popup .list-cell {
+    -fx-text-fill: #e0e0e0;
+    -fx-background-color: #2d2d3d;
+}
+
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: #3d3d4d;
+}
+
+/* Spinners */
+.spinner {
+    -fx-background-color: #2d2d3d;
+    -fx-border-color: #3d3d4d;
+}
+
+.spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+/* Scroll panes */
+.scroll-pane {
+    -fx-background-color: #2d2d3d;
+}
+
+.scroll-bar {
+    -fx-background-color: #2d2d3d;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #4d4d5d;
+    -fx-background-radius: 4;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #5d5d6d;
+}
+
+/* Dialogs */
+.dialog-pane {
+    -fx-background-color: #2d2d3d;
+}
+
+.dialog-pane .header-panel {
+    -fx-background-color: #252535;
+}
+
+.dialog-pane .content {
+    -fx-text-fill: #e0e0e0;
+}
+
+/* Labels */
+.label {
+    -fx-text-fill: #e0e0e0;
+}
+
+/* Separators */
+.separator .line {
+    -fx-border-color: #16161e;
+}
+
+/* Check boxes */
+.check-box {
+    -fx-text-fill: #e0e0e0;
+}
+
+.check-box .box {
+    -fx-background-color: #2d2d3d;
+    -fx-border-color: #4d4d5d;
+}
+
+.check-box:selected .box {
+    -fx-background-color: #4a9eff;
+}
+
+/* List views */
+.list-view {
+    -fx-background-color: #2d2d3d;
+    -fx-border-color: #3d3d4d;
+}
+
+.list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #e0e0e0;
+}
+
+.list-cell:selected {
+    -fx-background-color: #4a9eff;
+    -fx-text-fill: white;
+}
+
+/* Menu bar */
+.menu-bar {
+    -fx-background-color: #16161e;
+}
+
+.menu {
+    -fx-text-fill: #e0e0e0;
+}
+
+.menu-item {
+    -fx-background-color: #2d2d3d;
+}
+
+.menu-item .label {
+    -fx-text-fill: #e0e0e0;
+}
+
+.menu-item:hover {
+    -fx-background-color: #4a9eff;
+}
+
+/* Theme selector */
+.theme-selector {
+    -fx-background-color: #16161e;
+}
+
+.theme-selector-label {
+    -fx-text-fill: #a0a0a0;
+}
