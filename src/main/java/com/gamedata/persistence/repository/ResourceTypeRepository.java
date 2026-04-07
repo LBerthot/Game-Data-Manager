@@ -11,6 +11,10 @@ public interface ResourceTypeRepository extends JpaRepository<ResourceType, Long
 
     Optional<ResourceType> findByName(String name);
 
+    boolean existsByCode(String code);
+
+    Optional<ResourceType> findByCode(String code);
+
     List<ResourceType> findByNameContainingIgnoreCase(String searchTerm);
 
     @Query("SELECT DISTINCT r FROM ResourceType r LEFT JOIN FETCH r.materials ORDER BY r.name")

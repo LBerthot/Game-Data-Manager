@@ -8,6 +8,7 @@ import java.util.Set;
 @Builder
 public record ResearchDTO(
         Long id,
+        String code,
         String name,
         Integer tier,
         String description,
@@ -22,6 +23,7 @@ public record ResearchDTO(
     public static ResearchDTO empty() {
         return ResearchDTO.builder()
                 .id(null)
+                .code("")
                 .name("")
                 .tier(1)
                 .description("")

@@ -22,6 +22,7 @@ class SkillRepositoryIntegrationTest {
     @Test
     void save_shouldPersistSkill() {
         var skill = Skill.builder()
+                .code("COMBAT")
                 .name("Combat")
                 .description("Combat skills")
                 .color("#ff0000")
@@ -35,7 +36,7 @@ class SkillRepositoryIntegrationTest {
 
     @Test
     void findByName_shouldReturnSkill() {
-        var skill = Skill.builder().name("Crafting").description("Crafting skills").color("#00ff00").build();
+        var skill = Skill.builder().code("CRAFTING").name("Crafting").description("Crafting skills").color("#00ff00").build();
         skillRepository.save(skill);
 
         var found = skillRepository.findByName("Crafting");
@@ -46,8 +47,8 @@ class SkillRepositoryIntegrationTest {
 
     @Test
     void findByNameContainingIgnoreCase_shouldReturnMatchingSkills() {
-        var skill1 = Skill.builder().name("Combat").description("Desc").color("#ff0000").build();
-        var skill2 = Skill.builder().name("COMBINATION").description("Desc").color("#00ff00").build();
+        var skill1 = Skill.builder().code("COMBAT").name("Combat").description("Desc").color("#ff0000").build();
+        var skill2 = Skill.builder().code("COMBINATION").name("COMBINATION").description("Desc").color("#00ff00").build();
         skillRepository.save(skill1);
         skillRepository.save(skill2);
 
@@ -58,8 +59,8 @@ class SkillRepositoryIntegrationTest {
 
     @Test
     void findAllByOrderByNameAsc_shouldReturnOrderedSkills() {
-        var skill1 = Skill.builder().name("Last").description("Desc").color("#ff0000").build();
-        var skill2 = Skill.builder().name("First").description("Desc").color("#00ff00").build();
+        var skill1 = Skill.builder().code("LAST").name("Last").description("Desc").color("#ff0000").build();
+        var skill2 = Skill.builder().code("FIRST").name("First").description("Desc").color("#00ff00").build();
         skillRepository.save(skill1);
         skillRepository.save(skill2);
 
@@ -74,7 +75,7 @@ class SkillRepositoryIntegrationTest {
 
     @Test
     void deleteById_shouldRemoveSkill() {
-        var skill = Skill.builder().name("ToDelete").description("Desc").color("#ff0000").build();
+        var skill = Skill.builder().code("TODELETE").name("ToDelete").description("Desc").color("#ff0000").build();
         var saved = skillRepository.save(skill);
 
         skillRepository.deleteById(saved.getId());

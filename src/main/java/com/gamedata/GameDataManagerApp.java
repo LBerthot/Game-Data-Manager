@@ -26,10 +26,10 @@ public class GameDataManagerApp extends Application {
         log.info("Starting Game Data Manager application...");
 
         try {
-            // Get screen dimensions - 75% width, 50% height
+            // Get screen dimensions - 75% width, 75% height
             Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
             double width = screenBounds.getWidth() * 0.75;
-            double height = screenBounds.getHeight() * 0.5;
+            double height = screenBounds.getHeight() * 0.75;
 
             // Center the window on screen
             double x = screenBounds.getMinX() + (screenBounds.getWidth() - width) / 2;
@@ -45,7 +45,7 @@ public class GameDataManagerApp extends Application {
             primaryStage.setX(x);
             primaryStage.setY(y);
             primaryStage.setMinWidth(800);
-            primaryStage.setMinHeight(600);
+            primaryStage.setMinHeight(700);
 
             primaryStage.show();
             log.info("Application started successfully at {}x{} (centered)", (int) width, (int) height);

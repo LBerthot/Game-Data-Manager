@@ -12,6 +12,10 @@ public interface MaterialRepository extends JpaRepository<Material, Long> {
 
     Optional<Material> findByName(String name);
 
+    boolean existsByCode(String code);
+
+    Optional<Material> findByCode(String code);
+
     List<Material> findByTierOrderByName(Integer tier);
 
     List<Material> findByResourceTypeIdOrderByName(Long resourceTypeId);

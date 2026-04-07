@@ -11,11 +11,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ResearchServiceTest {
@@ -32,7 +36,7 @@ class ResearchServiceTest {
 
     @Test
     void create_shouldSaveAndReturnResearch() {
-        var inputDto = new ResearchDTO(null, "Advanced Weapons", 3, "Description", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "ADV_WEAP", "Advanced Weapons", 3, "Description", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
         var savedResearch = Research.builder().id(1L).name("Advanced Weapons").tier(3).description("Description").build();
 
         when(researchRepository.save(any(Research.class))).thenReturn(savedResearch);
@@ -48,7 +52,7 @@ class ResearchServiceTest {
     @Test
     void create_withSkill_shouldResolveSkill() {
         var skill = Skill.builder().id(1L).name("Combat").build();
-        var inputDto = new ResearchDTO(null, "Advanced Weapons", 3, "", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "ADV_WEAP", "Advanced Weapons", 3, "", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0);
         var savedResearch = Research.builder().id(1L).name("Advanced Weapons").tier(3).skill(skill).build();
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));
@@ -62,7 +66,7 @@ class ResearchServiceTest {
 
     @Test
     void create_withNonExistentSkill_shouldThrowException() {
-        var inputDto = new ResearchDTO(null, "Research", 1, "", 999L, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "RES", "Research", 1, "", 999L, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(skillRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -73,7 +77,7 @@ class ResearchServiceTest {
 
     @Test
     void create_withEmptyName_shouldThrowException() {
-        var inputDto = new ResearchDTO(null, "", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "RES", "", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         assertThatThrownBy(() -> researchService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -82,7 +86,7 @@ class ResearchServiceTest {
 
     @Test
     void create_withZeroTier_shouldThrowException() {
-        var inputDto = new ResearchDTO(null, "Research", 0, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "RES", "Research", 0, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         assertThatThrownBy(() -> researchService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -91,7 +95,7 @@ class ResearchServiceTest {
 
     @Test
     void create_withTierTooHigh_shouldThrowException() {
-        var inputDto = new ResearchDTO(null, "Research", 7, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "RES", "Research", 7, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         assertThatThrownBy(() -> researchService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -100,7 +104,7 @@ class ResearchServiceTest {
 
     @Test
     void update_shouldUpdateAndReturnResearch() {
-        var inputDto = new ResearchDTO(1L, "Updated", 2, "Updated desc", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(1L, "RES", "Updated", 2, "Updated desc", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
         var existingResearch = Research.builder().id(1L).name("Old").tier(1).description("Old desc").build();
 
         when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(existingResearch));
@@ -115,7 +119,7 @@ class ResearchServiceTest {
 
     @Test
     void update_withNonExistentId_shouldThrowException() {
-        var inputDto = new ResearchDTO(999L, "Research", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(999L, "RES", "Research", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(researchRepository.findByIdWithRelations(999L)).thenReturn(Optional.empty());
 
@@ -172,7 +176,7 @@ class ResearchServiceTest {
         var result = researchService.findByTier(2);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).tier()).isEqualTo(2);
+        assertThat(result.getFirst().tier()).isEqualTo(2);
     }
 
     @Test
@@ -233,7 +237,7 @@ class ResearchServiceTest {
     @Test
     void create_withPrerequisites_shouldResolvePrerequisites() {
         var prereq = Research.builder().id(1L).name("Basic").tier(1).build();
-        var inputDto = new ResearchDTO(null, "Advanced", 2, "", null, null, Set.of(1L), List.of("Basic"), 0, List.of(), 0.0);
+        var inputDto = new ResearchDTO(null, "ADV", "Advanced", 2, "", null, null, Set.of(1L), List.of("Basic"), 0, List.of(), 0.0);
         var savedResearch = Research.builder().id(2L).name("Advanced").tier(2).prerequisites(Set.of(prereq)).build();
 
         when(researchRepository.findById(1L)).thenReturn(Optional.of(prereq));

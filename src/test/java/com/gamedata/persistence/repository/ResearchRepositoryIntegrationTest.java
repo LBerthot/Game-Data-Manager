@@ -28,6 +28,7 @@ class ResearchRepositoryIntegrationTest {
     @Test
     void save_shouldPersistResearch() {
         var research = Research.builder()
+                .code("WEAPONS")
                 .name("Weapons")
                 .tier(1)
                 .description("Weapon research")
@@ -42,7 +43,7 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findByName_shouldReturnResearch() {
-        var research = Research.builder().name("Armor").tier(2).description("Armor research").build();
+        var research = Research.builder().code("ARMOR").name("Armor").tier(2).description("Armor research").build();
         researchRepository.save(research);
 
         var found = researchRepository.findByName("Armor");
@@ -53,24 +54,24 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findByTierWithSkill_shouldReturnResearchesWithSkill() {
-        var skill = Skill.builder().name("Combat").color("#ff0000").build();
+        var skill = Skill.builder().code("COMBAT").name("Combat").color("#ff0000").build();
         var savedSkill = skillRepository.save(skill);
 
-        var research = Research.builder().name("Combat Tech").tier(1).skill(savedSkill).build();
+        var research = Research.builder().code("COMBAT_TECH").name("Combat Tech").tier(1).skill(savedSkill).build();
         researchRepository.save(research);
 
         var found = researchRepository.findByTierWithSkill(1);
 
         assertThat(found).hasSize(1);
-        assertThat(found.get(0).getSkill()).isNotNull();
+        assertThat(found.getFirst().getSkill()).isNotNull();
     }
 
     @Test
     void findBySkillIdWithSkill_shouldReturnResearchesForSkill() {
-        var skill = Skill.builder().name("Crafting").color("#00ff00").build();
+        var skill = Skill.builder().code("CRAFTING").name("Crafting").color("#00ff00").build();
         var savedSkill = skillRepository.save(skill);
 
-        var research = Research.builder().name("Crafting Tech").tier(1).skill(savedSkill).build();
+        var research = Research.builder().code("CRAFT_TECH").name("Crafting Tech").tier(1).skill(savedSkill).build();
         researchRepository.save(research);
 
         var found = researchRepository.findBySkillIdWithSkill(savedSkill.getId());
@@ -80,7 +81,7 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findRootResearches_shouldReturnRootResearches() {
-        var rootResearch = Research.builder().name("Basic").tier(1).build();
+        var rootResearch = Research.builder().code("BASIC").name("Basic").tier(1).build();
         researchRepository.save(rootResearch);
 
         var found = researchRepository.findRootResearches();
@@ -90,7 +91,7 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findIsolatedResearches_shouldReturnIsolatedResearches() {
-        var isolated = Research.builder().name("Isolated").tier(1).build();
+        var isolated = Research.builder().code("ISOLATED").name("Isolated").tier(1).build();
         researchRepository.save(isolated);
 
         var found = researchRepository.findIsolatedResearches();
@@ -100,13 +101,14 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findByIdWithRelations_shouldFetchAllRelations() {
-        var skill = Skill.builder().name("Combat").color("#ff0000").build();
+        var skill = Skill.builder().code("COMBAT").name("Combat").color("#ff0000").build();
         var savedSkill = skillRepository.save(skill);
 
-        var prereq = Research.builder().name("Prerequisite").tier(1).build();
+        var prereq = Research.builder().code("PREREQ").name("Prerequisite").tier(1).build();
         var savedPrereq = researchRepository.save(prereq);
 
         var research = Research.builder()
+                .code("MAIN")
                 .name("Main")
                 .tier(2)
                 .skill(savedSkill)
@@ -123,10 +125,10 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findByNameContainingWithSkill_shouldReturnMatchingResearches() {
-        var skill = Skill.builder().name("Combat").color("#ff0000").build();
+        var skill = Skill.builder().code("COMBAT").name("Combat").color("#ff0000").build();
         var savedSkill = skillRepository.save(skill);
 
-        var research = Research.builder().name("Advanced Weapons").tier(2).skill(savedSkill).build();
+        var research = Research.builder().code("ADV_WEAPONS").name("Advanced Weapons").tier(2).skill(savedSkill).build();
         researchRepository.save(research);
 
         var found = researchRepository.findByNameContainingWithSkill("weap");
@@ -136,10 +138,10 @@ class ResearchRepositoryIntegrationTest {
 
     @Test
     void findResearchesUnlockedBy_shouldReturnChildResearches() {
-        var parent = Research.builder().name("Parent").tier(1).build();
+        var parent = Research.builder().code("PARENT").name("Parent").tier(1).build();
         var savedParent = researchRepository.save(parent);
 
-        var child = Research.builder().name("Child").tier(2).build();
+        var child = Research.builder().code("CHILD").name("Child").tier(2).build();
         researchRepository.save(child);
 
         var found = researchRepository.findResearchesUnlockedBy(savedParent.getId());

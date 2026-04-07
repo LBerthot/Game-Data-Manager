@@ -10,11 +10,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ResourceTypeServiceTest {
@@ -30,7 +33,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void create_shouldSaveAndReturnResourceType() {
-        var inputDto = new ResourceTypeDTO(null, "Metal", "A metal resource", 100.0, 50.0, 0.1, 0.01, 0);
+        var inputDto = new ResourceTypeDTO(null, "METAL", "Metal", "A metal resource", 100.0, 50.0, 0.1, 0.01, 0);
         var savedResourceType = ResourceType.builder()
                 .id(1L)
                 .name("Metal")
@@ -53,7 +56,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void create_withEmptyName_shouldThrowException() {
-        var inputDto = new ResourceTypeDTO(null, "", "Desc", 100.0, 50.0, 0.1, 0.01, 0);
+        var inputDto = new ResourceTypeDTO(null, "METAL", "", "Desc", 100.0, 50.0, 0.1, 0.01, 0);
 
         assertThatThrownBy(() -> resourceTypeService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -62,7 +65,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void create_withNullName_shouldThrowException() {
-        var inputDto = new ResourceTypeDTO(null, null, "Desc", 100.0, 50.0, 0.1, 0.01, 0);
+        var inputDto = new ResourceTypeDTO(null, "METAL", null, "Desc", 100.0, 50.0, 0.1, 0.01, 0);
 
         assertThatThrownBy(() -> resourceTypeService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -71,7 +74,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void update_shouldUpdateAndReturnResourceType() {
-        var inputDto = new ResourceTypeDTO(1L, "Updated Metal", "Updated desc", 90.0, 45.0, 0.2, 0.02, 0);
+        var inputDto = new ResourceTypeDTO(1L, "METAL", "Updated Metal", "Updated desc", 90.0, 45.0, 0.2, 0.02, 0);
         var existingResourceType = ResourceType.builder()
                 .id(1L)
                 .name("Metal")
@@ -94,7 +97,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void update_withNonExistentId_shouldThrowException() {
-        var inputDto = new ResourceTypeDTO(999L, "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0);
+        var inputDto = new ResourceTypeDTO(999L, "METAL", "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0);
 
         when(resourceTypeRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -159,7 +162,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void create_withAllProperties_shouldSetAllProperties() {
-        var inputDto = new ResourceTypeDTO(null, "Metal", "Description", 100.0, 50.0, 0.1, 0.01, 0);
+        var inputDto = new ResourceTypeDTO(null, "METAL", "Metal", "Description", 100.0, 50.0, 0.1, 0.01, 0);
         var savedResourceType = ResourceType.builder()
                 .id(1L)
                 .name("Metal")
@@ -196,6 +199,6 @@ class ResourceTypeServiceTest {
         var result = resourceTypeService.findAll();
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).materialCount()).isEqualTo(1);
+        assertThat(result.getFirst().materialCount()).isEqualTo(1);
     }
 }

@@ -2,7 +2,9 @@ package com.gamedata.service;
 
 import com.gamedata.domain.dto.SkillDTO;
 import com.gamedata.domain.entity.Skill;
+import com.gamedata.persistence.repository.CharacteristicRepository;
 import com.gamedata.persistence.repository.SkillRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,7 +14,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -22,17 +25,23 @@ class SkillServiceTest {
     @Mock
     private SkillRepository skillRepository;
 
+    @Mock
+    private CharacteristicRepository characteristicRepository;
+
+    @Mock
+    private EntityManager entityManager;
+
     private SkillService skillService;
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillRepository);
+        skillService = new SkillService(skillRepository, characteristicRepository, entityManager);
     }
 
     @Test
     void create_shouldSaveAndReturnSkill() {
-        SkillDTO inputDto = new SkillDTO(null, "Combat", "Combat skills", "#3498db");
-        Skill savedSkill = new Skill("Combat", "Combat skills");
+        SkillDTO inputDto = SkillDTO.builder().code("COMBAT").name("Combat").description("Combat skills").color("#3498db").build();
+        Skill savedSkill = new Skill("COMBAT", "Combat", "Combat skills");
         savedSkill.setId(1L);
 
         when(skillRepository.save(any(Skill.class))).thenReturn(savedSkill);
@@ -42,12 +51,12 @@ class SkillServiceTest {
         assertThat(result.id()).isEqualTo(1L);
         assertThat(result.name()).isEqualTo("Combat");
         assertThat(result.description()).isEqualTo("Combat skills");
-        verify(skillRepository).save(any(Skill.class));
+        verify(skillRepository, times(2)).save(any(Skill.class));
     }
 
     @Test
     void create_withEmptyName_shouldThrowException() {
-        SkillDTO inputDto = new SkillDTO(null, "", "Description", "#3498db");
+        SkillDTO inputDto = SkillDTO.builder().code("COMBAT").name("").description("Description").color("#3498db").build();
 
         assertThatThrownBy(() -> skillService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -56,7 +65,7 @@ class SkillServiceTest {
 
     @Test
     void create_withNullName_shouldThrowException() {
-        SkillDTO inputDto = new SkillDTO(null, null, "Description", "#3498db");
+        SkillDTO inputDto = SkillDTO.builder().code("COMBAT").name(null).description("Description").color("#3498db").build();
 
         assertThatThrownBy(() -> skillService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -65,8 +74,8 @@ class SkillServiceTest {
 
     @Test
     void update_shouldUpdateAndReturnSkill() {
-        SkillDTO inputDto = new SkillDTO(1L, "Updated Combat", "Updated description", "#e74c3c");
-        Skill existingSkill = new Skill("Combat", "Combat skills");
+        SkillDTO inputDto = SkillDTO.builder().id(1L).code("COMBAT").name("Updated Combat").description("Updated description").color("#e74c3c").build();
+        Skill existingSkill = new Skill("COMBAT", "Combat", "Combat skills");
         existingSkill.setId(1L);
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(existingSkill));
@@ -80,7 +89,7 @@ class SkillServiceTest {
 
     @Test
     void update_withNonExistentId_shouldThrowException() {
-        SkillDTO inputDto = new SkillDTO(999L, "Name", "Description", "#3498db");
+        SkillDTO inputDto = SkillDTO.builder().id(999L).code("COMBAT").name("Name").description("Description").color("#3498db").build();
 
         when(skillRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -98,7 +107,7 @@ class SkillServiceTest {
 
     @Test
     void findById_shouldReturnSkill() {
-        Skill skill = new Skill("Combat", "Combat skills");
+        Skill skill = new Skill("COMBAT", "Combat");
         skill.setId(1L);
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));
@@ -120,12 +129,12 @@ class SkillServiceTest {
 
     @Test
     void findAll_shouldReturnAllSkills() {
-        Skill skill1 = new Skill("Combat", "Combat skills");
+        Skill skill1 = new Skill("COMBAT", "Combat");
         skill1.setId(1L);
-        Skill skill2 = new Skill("Crafting", "Crafting skills");
+        Skill skill2 = new Skill("CRAFTING", "Crafting");
         skill2.setId(2L);
 
-        when(skillRepository.findAllByOrderByNameAsc()).thenReturn(List.of(skill1, skill2));
+        when(skillRepository.findAllWithRelations()).thenReturn(List.of(skill1, skill2));
 
         List<SkillDTO> result = skillService.findAll();
 
@@ -136,7 +145,7 @@ class SkillServiceTest {
 
     @Test
     void search_shouldReturnMatchingSkills() {
-        Skill skill = new Skill("Combat", "Combat skills");
+        Skill skill = new Skill("COMBAT", "Combat");
         skill.setId(1L);
 
         when(skillRepository.findByNameContainingIgnoreCase("Comb")).thenReturn(List.of(skill));

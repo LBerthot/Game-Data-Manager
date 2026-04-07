@@ -12,6 +12,10 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
 
     Optional<Item> findByName(String name);
 
+    boolean existsByCode(String code);
+
+    Optional<Item> findByCode(String code);
+
     List<Item> findByTierOrderByName(Integer tier);
 
     List<Item> findByTypeOrderByTierAscNameAsc(String type);

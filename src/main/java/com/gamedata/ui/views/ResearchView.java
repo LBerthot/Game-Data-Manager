@@ -5,11 +5,13 @@ import com.gamedata.domain.dto.ResearchDTO;
 import com.gamedata.service.ResearchService;
 import com.gamedata.service.SkillService;
 import com.gamedata.ui.components.ActionBar;
+import com.gamedata.ui.components.TableSortHelper;
 import com.gamedata.ui.components.TierBadge;
 import com.gamedata.ui.dialogs.ResearchDialog;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -19,6 +21,8 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+
+import java.util.List;
 
 public class ResearchView extends VBox implements RefreshableView {
 
@@ -30,6 +34,7 @@ public class ResearchView extends VBox implements RefreshableView {
     private final TableView<ResearchDTO> tableView;
     private final ObservableList<ResearchDTO> researches;
     private final FilteredList<ResearchDTO> filteredResearches;
+    private final SortedList<ResearchDTO> sortedResearches;
     private final ActionBar actionBar;
     private final ComboBox<String> tierFilter;
     private final ComboBox<String> skillFilter;
@@ -39,6 +44,7 @@ public class ResearchView extends VBox implements RefreshableView {
         this.skillService = SpringContext.getBean(SkillService.class);
         this.researches = FXCollections.observableArrayList();
         this.filteredResearches = new FilteredList<>(researches, _ -> true);
+        this.sortedResearches = new SortedList<>(filteredResearches);
 
         setPadding(new Insets(20));
         setSpacing(15);
@@ -92,7 +98,8 @@ public class ResearchView extends VBox implements RefreshableView {
     private static boolean matchesSearch(ResearchDTO r, String searchText) {
         if (searchText == null || searchText.isEmpty()) return true;
         var filter = searchText.toLowerCase();
-        return r.name().toLowerCase().contains(filter) ||
+        return (r.code() != null && r.code().toLowerCase().contains(filter)) ||
+                r.name().toLowerCase().contains(filter) ||
                 (r.skillName() != null && r.skillName().toLowerCase().contains(filter));
     }
 
@@ -108,12 +115,18 @@ public class ResearchView extends VBox implements RefreshableView {
 
     private TableView<ResearchDTO> createTableView() {
         TableView<ResearchDTO> table = new TableView<>();
-        table.setItems(filteredResearches);
+        sortedResearches.comparatorProperty().bind(table.comparatorProperty());
+        table.setItems(sortedResearches);
 
         var idCol = new TableColumn<ResearchDTO, Long>("ID");
         idCol.setCellValueFactory(cell -> new SimpleLongProperty(cell.getValue().id()).asObject());
         idCol.setMinWidth(50);
         idCol.setPrefWidth(60);
+
+        var codeCol = new TableColumn<ResearchDTO, String>("Code");
+        codeCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().code()));
+        codeCol.setMinWidth(80);
+        codeCol.setPrefWidth(120);
 
         var nameCol = new TableColumn<ResearchDTO, String>("Name");
         nameCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().name()));
@@ -142,7 +155,7 @@ public class ResearchView extends VBox implements RefreshableView {
         weightCol.setMinWidth(70);
         weightCol.setPrefWidth(80);
 
-        table.getColumns().addAll(idCol, nameCol, tierCol, skillCol, prereqCol, itemsCol, weightCol);
+        table.getColumns().addAll(List.of(idCol, codeCol, nameCol, tierCol, skillCol, prereqCol, itemsCol, weightCol));
 
         table.getSelectionModel().selectedItemProperty().addListener((_, _, newSel) ->
                 actionBar.setSelectionState(newSel != null));
@@ -155,14 +168,14 @@ public class ResearchView extends VBox implements RefreshableView {
             return row;
         });
 
+        TableSortHelper.install(table);
         return table;
     }
 
     private static TableColumn<ResearchDTO, Integer> getResearchDTOIntegerTableColumn() {
         var tierCol = new TableColumn<ResearchDTO, Integer>("Tier");
         tierCol.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().tier()).asObject());
-        tierCol.setMinWidth(60);
-        tierCol.setPrefWidth(80);
+        tierCol.setPrefWidth(60);
         tierCol.setCellFactory(_ -> new TableCell<>() {
             @Override
             protected void updateItem(Integer tier, boolean empty) {

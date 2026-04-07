@@ -1,12 +1,14 @@
 package com.gamedata.ui;
 
-import com.gamedata.ui.components.*;
 import com.gamedata.ui.views.*;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
+import javafx.scene.layout.*;
 
 public class MainView extends BorderPane {
 
@@ -19,6 +21,9 @@ public class MainView extends BorderPane {
     private final MaterialView materialView;
     private final ResourceTypeView resourceTypeView;
     private final SkillView skillView;
+    private final CharacteristicView characteristicView;
+    private final AbilityView abilityView;
+    private final ActionView actionView;
     private final TechTreeView techTreeView;
     private final AnalysisView analysisView;
 
@@ -31,6 +36,9 @@ public class MainView extends BorderPane {
         materialView = new MaterialView();
         resourceTypeView = new ResourceTypeView();
         skillView = new SkillView();
+        characteristicView = new CharacteristicView();
+        abilityView = new AbilityView();
+        actionView = new ActionView();
         techTreeView = new TechTreeView();
         analysisView = new AnalysisView();
 
@@ -67,6 +75,9 @@ public class MainView extends BorderPane {
         Button materialBtn = createNavButton("Materials", materialView);
         Button resourceTypeBtn = createNavButton("Resource Types", resourceTypeView);
         Button skillBtn = createNavButton("Skills", skillView);
+        Button characteristicBtn = createNavButton("Characteristics", characteristicView);
+        Button abilityBtn = createNavButton("Abilities", abilityView);
+        Button actionBtn = createNavButton("Actions", actionView);
 
         Separator sep2 = new Separator();
         sep2.setPadding(new Insets(10, 0, 10, 0));
@@ -93,6 +104,9 @@ public class MainView extends BorderPane {
                 materialBtn,
                 resourceTypeBtn,
                 skillBtn,
+                characteristicBtn,
+                abilityBtn,
+                actionBtn,
                 sep2,
                 analysisLabel,
                 techTreeBtn,

@@ -5,6 +5,7 @@ import lombok.Builder;
 @Builder
 public record ResourceTypeDTO(
         Long id,
+        String code,
         String name,
         String description,
         Double durability,
@@ -16,6 +17,7 @@ public record ResourceTypeDTO(
     public static ResourceTypeDTO empty() {
         return ResourceTypeDTO.builder()
                 .id(null)
+                .code("")
                 .name("")
                 .description("")
                 .durability(0.0)

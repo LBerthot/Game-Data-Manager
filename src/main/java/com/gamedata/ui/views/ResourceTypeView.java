@@ -4,10 +4,12 @@ import com.gamedata.config.SpringContext;
 import com.gamedata.domain.dto.ResourceTypeDTO;
 import com.gamedata.service.ResourceTypeService;
 import com.gamedata.ui.components.ActionBar;
+import com.gamedata.ui.components.TableSortHelper;
 import com.gamedata.ui.dialogs.ResourceTypeDialog;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -17,6 +19,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.util.List;
 import java.util.Objects;
 
 public class ResourceTypeView extends VBox implements RefreshableView {
@@ -25,12 +28,14 @@ public class ResourceTypeView extends VBox implements RefreshableView {
     private final TableView<ResourceTypeDTO> tableView;
     private final ObservableList<ResourceTypeDTO> resourceTypes;
     private final FilteredList<ResourceTypeDTO> filteredResourceTypes;
+    private final SortedList<ResourceTypeDTO> sortedResourceTypes;
     private final ActionBar actionBar;
 
     public ResourceTypeView() {
         this.resourceTypeService = SpringContext.getBean(ResourceTypeService.class);
         this.resourceTypes = FXCollections.observableArrayList();
-        this.filteredResourceTypes = new FilteredList<>(resourceTypes, p -> true);
+        this.filteredResourceTypes = new FilteredList<>(resourceTypes, _ -> true);
+        this.sortedResourceTypes = new SortedList<>(filteredResourceTypes);
 
         setPadding(new Insets(20));
         setSpacing(15);
@@ -54,7 +59,8 @@ public class ResourceTypeView extends VBox implements RefreshableView {
             filteredResourceTypes.setPredicate(rt -> {
                 if (newVal == null || newVal.isEmpty()) return true;
                 var filter = newVal.toLowerCase();
-                return rt.name().toLowerCase().contains(filter) ||
+                return (rt.code() != null && rt.code().toLowerCase().contains(filter)) ||
+                        rt.name().toLowerCase().contains(filter) ||
                         (rt.description() != null && rt.description().toLowerCase().contains(filter));
             })
         );
@@ -67,11 +73,16 @@ public class ResourceTypeView extends VBox implements RefreshableView {
 
     private TableView<ResourceTypeDTO> createTableView() {
         TableView<ResourceTypeDTO> table = new TableView<>();
-        table.setItems(filteredResourceTypes);
+        sortedResourceTypes.comparatorProperty().bind(table.comparatorProperty());
+        table.setItems(sortedResourceTypes);
 
         var idCol = new TableColumn<ResourceTypeDTO, Long>("ID");
         idCol.setCellValueFactory(cell -> new SimpleLongProperty(cell.getValue().id()).asObject());
         idCol.setPrefWidth(60);
+
+        var codeCol = new TableColumn<ResourceTypeDTO, String>("Code");
+        codeCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().code()));
+        codeCol.setPrefWidth(120);
 
         var nameCol = new TableColumn<ResourceTypeDTO, String>("Name");
         nameCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().name()));
@@ -87,7 +98,7 @@ public class ResourceTypeView extends VBox implements RefreshableView {
 
         var inflammabilityCol = new TableColumn<ResourceTypeDTO, Double>("Inflammability");
         inflammabilityCol.setCellValueFactory(cell -> new SimpleDoubleProperty(Objects.requireNonNullElse(cell.getValue().inflammability(), 0.0)).asObject());
-        inflammabilityCol.setPrefWidth(100);
+        inflammabilityCol.setPrefWidth(130);
 
         var decayCol = new TableColumn<ResourceTypeDTO, Double>("Decay Rate");
         decayCol.setCellValueFactory(cell -> new SimpleDoubleProperty(Objects.requireNonNullElse(cell.getValue().decayRate(), 0.0)).asObject());
@@ -95,9 +106,9 @@ public class ResourceTypeView extends VBox implements RefreshableView {
 
         var materialCountCol = new TableColumn<ResourceTypeDTO, Integer>("Materials");
         materialCountCol.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().materialCount()).asObject());
-        materialCountCol.setPrefWidth(80);
+        materialCountCol.setPrefWidth(100);
 
-        table.getColumns().addAll(idCol, nameCol, durabilityCol, weightCol, inflammabilityCol, decayCol, materialCountCol);
+        table.getColumns().addAll(List.of(idCol, codeCol, nameCol, durabilityCol, weightCol, inflammabilityCol, decayCol, materialCountCol));
 
         table.getSelectionModel().selectedItemProperty().addListener((_, _, newSel) ->
                 actionBar.setSelectionState(newSel != null));
@@ -110,6 +121,7 @@ public class ResourceTypeView extends VBox implements RefreshableView {
             return row;
         });
 
+        TableSortHelper.install(table);
         return table;
     }
 

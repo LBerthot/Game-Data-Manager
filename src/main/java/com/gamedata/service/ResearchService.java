@@ -29,6 +29,7 @@ public class ResearchService {
         validateResearch(dto);
 
         var research = Research.builder()
+                .code(dto.code())
                 .name(dto.name())
                 .tier(dto.tier())
                 .description(dto.description())
@@ -48,6 +49,7 @@ public class ResearchService {
 
         var research = researchRepository.findByIdWithRelations(dto.id()).orElseThrow(() -> new IllegalArgumentException("Research not found: ".concat(dto.id().toString())));
 
+        research.setCode(dto.code());
         research.setName(dto.name());
         research.setTier(dto.tier());
         research.setDescription(dto.description());
@@ -98,7 +100,7 @@ public class ResearchService {
                     .count();
             double calculatedWeight = dto.unlockedItemCount() * 3.0 + childCount * 5.0;
             return new ResearchDTO(
-                    dto.id(), dto.name(), dto.tier(), dto.description(),
+                    dto.id(), dto.code(), dto.name(), dto.tier(), dto.description(),
                     dto.skillId(), dto.skillName(), dto.prerequisiteIds(), dto.prerequisiteNames(),
                     dto.unlockedItemCount(), dto.unlockedItemNames(), calculatedWeight
             );
@@ -129,7 +131,20 @@ public class ResearchService {
         return EntityMapper.toResearchDTOList(researchRepository.findIsolatedResearches());
     }
 
+    public boolean existsByCode(String code) {
+        return researchRepository.existsByCode(code);
+    }
+
+    public boolean existsByCode(String code, Long excludeId) {
+        return researchRepository.findByCode(code)
+                .map(r -> !r.getId().equals(excludeId))
+                .orElse(false);
+    }
+
     private void validateResearch(ResearchDTO dto) {
+        if (dto.code() == null || dto.code().isBlank()) {
+            throw new IllegalArgumentException("Research code cannot be empty");
+        }
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Research name cannot be empty");
         }

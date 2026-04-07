@@ -22,6 +22,9 @@ public class Research {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false, unique = true, length = 30)
+    private String code;
+
     @Column(nullable = false)
     private String name;
 
@@ -45,7 +48,7 @@ public class Research {
     @Builder.Default
     private Set<Research> unlockedBy = new HashSet<>();
 
-    @OneToMany(mappedBy = "research", cascade = CascadeType.ALL, orphanRemoval = false)
+    @OneToMany(mappedBy = "research", cascade = CascadeType.ALL)
     @Builder.Default
     private List<Item> unlockedItems = new ArrayList<>();
 

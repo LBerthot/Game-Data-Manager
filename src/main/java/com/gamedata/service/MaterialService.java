@@ -27,6 +27,7 @@ public class MaterialService {
         validateMaterial(dto);
 
         var material = Material.builder()
+                .code(dto.code())
                 .name(dto.name())
                 .tier(dto.tier())
                 .resourceType(resolveResourceType(dto.resourceTypeId()))
@@ -43,6 +44,7 @@ public class MaterialService {
 
         var material = materialRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Material not found: ".concat(dto.id().toString())));
 
+        material.setCode(dto.code());
         material.setName(dto.name());
         material.setTier(dto.tier());
         material.setResourceType(resolveResourceType(dto.resourceTypeId()));
@@ -82,7 +84,20 @@ public class MaterialService {
         return EntityMapper.toMaterialDTOList(materialRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    public boolean existsByCode(String code) {
+        return materialRepository.existsByCode(code);
+    }
+
+    public boolean existsByCode(String code, Long excludeId) {
+        return materialRepository.findByCode(code)
+                .map(m -> !m.getId().equals(excludeId))
+                .orElse(false);
+    }
+
     private void validateMaterial(MaterialDTO dto) {
+        if (dto.code() == null || dto.code().isBlank()) {
+            throw new IllegalArgumentException("Material code cannot be empty");
+        }
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Material name cannot be empty");
         }

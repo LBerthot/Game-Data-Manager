@@ -27,6 +27,7 @@ public class TechTreeView extends VBox implements RefreshableView {
     private final ScrollPane scrollPane;
     private final Pane treePane;
     private ComboBox<Integer> tierFilter;
+    private ComboBox<String> skillFilter;
     private ComboBox<String> colorModeCombo;
     private final Map<Long, SkillDTO> skillMap = new HashMap<>();
     
@@ -125,6 +126,15 @@ public class TechTreeView extends VBox implements RefreshableView {
             }
         });
         tierFilter.setOnAction(_ -> refresh());
+
+        skillFilter = new ComboBox<>();
+        skillFilter.getItems().add("All Skills");
+        skillService.findAll().stream()
+                .map(SkillDTO::name)
+                .sorted()
+                .forEach(skillFilter.getItems()::add);
+        skillFilter.setValue("All Skills");
+        skillFilter.setOnAction(_ -> refresh());
         
         colorModeCombo = new ComboBox<>();
         colorModeCombo.getItems().addAll(COLOR_BY_TIER, COLOR_BY_SKILL);
@@ -157,7 +167,8 @@ public class TechTreeView extends VBox implements RefreshableView {
 
         Label zoomLabel = new Label("Zoom:");
         toolbar.getChildren().addAll(
-                new Label("Filter:"), tierFilter,
+                new Label("Tier:"), tierFilter,
+                new Label("Skill:"), skillFilter,
                 new Label("Colors:"), colorModeCombo,
                 new Region() {{ HBox.setHgrow(this, Priority.ALWAYS); }},
                 zoomLabel, zoomOutBtn, zoomInBtn, resetBtn,
@@ -179,10 +190,16 @@ public class TechTreeView extends VBox implements RefreshableView {
 
         List<ResearchDTO> researches = researchService.findAll();
         Integer selectedTier = tierFilter.getValue();
+        String selectedSkill = skillFilter.getValue();
 
         if (selectedTier != null) {
             researches = researches.stream()
                     .filter(r -> r.tier().equals(selectedTier))
+                    .collect(Collectors.toList());
+        }
+        if (selectedSkill != null && !"All Skills".equals(selectedSkill)) {
+            researches = researches.stream()
+                    .filter(r -> selectedSkill.equals(r.skillName()))
                     .collect(Collectors.toList());
         }
 

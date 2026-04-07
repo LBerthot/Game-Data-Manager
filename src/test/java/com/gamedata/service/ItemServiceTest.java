@@ -14,11 +14,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ItemServiceTest {
@@ -37,7 +41,7 @@ class ItemServiceTest {
 
     @Test
     void create_shouldSaveAndReturnItem() {
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 1, "A sharp sword", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "A sharp sword", Set.of(), List.of(), Set.of(), List.of(), null, null);
         var savedItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).description("A sharp sword").build();
 
         when(itemRepository.save(any(Item.class))).thenReturn(savedItem);
@@ -53,7 +57,7 @@ class ItemServiceTest {
 
     @Test
     void create_withEmptyName_shouldThrowException() {
-        var inputDto = new ItemDTO(null, "", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -62,7 +66,7 @@ class ItemServiceTest {
 
     @Test
     void create_withNullName_shouldThrowException() {
-        var inputDto = new ItemDTO(null, null, "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", null, "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -71,7 +75,7 @@ class ItemServiceTest {
 
     @Test
     void create_withEmptyType_shouldThrowException() {
-        var inputDto = new ItemDTO(null, "Sword", "", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -80,7 +84,7 @@ class ItemServiceTest {
 
     @Test
     void create_withZeroTier_shouldThrowException() {
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 0, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 0, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -89,7 +93,7 @@ class ItemServiceTest {
 
     @Test
     void create_withTierTooHigh_shouldThrowException() {
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 7, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 7, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -98,7 +102,7 @@ class ItemServiceTest {
 
     @Test
     void update_shouldUpdateAndReturnItem() {
-        var inputDto = new ItemDTO(1L, "Updated Sword", "Weapon", 2, "Updated", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(1L, "SWORD", "Updated Sword", "Weapon", 2, "Updated", Set.of(), List.of(), Set.of(), List.of(), null, null);
         var existingItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).description("Old").build();
 
         when(itemRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(existingItem));
@@ -113,7 +117,7 @@ class ItemServiceTest {
 
     @Test
     void update_withNonExistentId_shouldThrowException() {
-        var inputDto = new ItemDTO(999L, "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(999L, "SWORD", "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
         when(itemRepository.findByIdWithRelations(999L)).thenReturn(Optional.empty());
 
@@ -170,7 +174,7 @@ class ItemServiceTest {
         var result = itemService.findByTier(2);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).tier()).isEqualTo(2);
+        assertThat(result.getFirst().tier()).isEqualTo(2);
     }
 
     @Test
@@ -182,7 +186,7 @@ class ItemServiceTest {
         var result = itemService.findByType("Weapon");
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).type()).isEqualTo("Weapon");
+        assertThat(result.getFirst().type()).isEqualTo("Weapon");
     }
 
     @Test
@@ -230,7 +234,7 @@ class ItemServiceTest {
     @Test
     void create_withMaterials_shouldResolveMaterials() {
         var material = Material.builder().id(1L).name("Iron").tier(1).build();
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 1, "", Set.of(1L), List.of("Iron"), Set.of(), List.of(), null, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(1L), List.of("Iron"), Set.of(), List.of(), null, null);
         var savedItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).materials(Set.of(material)).build();
 
         when(materialRepository.findById(1L)).thenReturn(Optional.of(material));
@@ -245,7 +249,7 @@ class ItemServiceTest {
     @Test
     void create_withResearch_shouldResolveResearch() {
         var research = Research.builder().id(1L).name("Combat").tier(1).build();
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), 1L, "Combat");
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), 1L, "Combat");
         var savedItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).research(research).build();
 
         when(researchRepository.findById(1L)).thenReturn(Optional.of(research));
@@ -259,7 +263,7 @@ class ItemServiceTest {
 
     @Test
     void create_withNonExistentResearch_shouldThrowException() {
-        var inputDto = new ItemDTO(null, "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), 999L, null);
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), 999L, null);
 
         when(researchRepository.findById(999L)).thenReturn(Optional.empty());
 

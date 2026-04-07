@@ -26,6 +26,7 @@ class MaterialRepositoryIntegrationTest {
     @Test
     void save_shouldPersistMaterial() {
         var material = Material.builder()
+                .code("IRON")
                 .name("Iron")
                 .tier(1)
                 .build();
@@ -38,7 +39,7 @@ class MaterialRepositoryIntegrationTest {
 
     @Test
     void findByName_shouldReturnMaterial() {
-        var material = Material.builder().name("Gold").tier(2).build();
+        var material = Material.builder().code("GOLD").name("Gold").tier(2).build();
         materialRepository.save(material);
 
         var found = materialRepository.findByName("Gold");
@@ -49,9 +50,9 @@ class MaterialRepositoryIntegrationTest {
 
     @Test
     void findByTierOrderByName_shouldReturnMaterialsOfTier() {
-        var material1 = Material.builder().name("Iron").tier(1).build();
-        var material2 = Material.builder().name("Copper").tier(1).build();
-        var material3 = Material.builder().name("Gold").tier(2).build();
+        var material1 = Material.builder().code("IRON").name("Iron").tier(1).build();
+        var material2 = Material.builder().code("COPPER").name("Copper").tier(1).build();
+        var material3 = Material.builder().code("GOLD").name("Gold").tier(2).build();
         materialRepository.save(material1);
         materialRepository.save(material2);
         materialRepository.save(material3);
@@ -65,22 +66,22 @@ class MaterialRepositoryIntegrationTest {
 
     @Test
     void findByResourceTypeIdOrderByName_shouldReturnMaterialsForResourceType() {
-        var resourceType = ResourceType.builder().name("Metal").build();
+        var resourceType = ResourceType.builder().code("METAL").name("Metal").build();
         var savedRt = resourceTypeRepository.save(resourceType);
 
-        var material = Material.builder().name("Steel").tier(2).resourceType(savedRt).build();
+        var material = Material.builder().code("STEEL").name("Steel").tier(2).resourceType(savedRt).build();
         materialRepository.save(material);
 
         var found = materialRepository.findByResourceTypeIdOrderByName(savedRt.getId());
 
         assertThat(found).hasSize(1);
-        assertThat(found.get(0).getName()).isEqualTo("Steel");
+        assertThat(found.getFirst().getName()).isEqualTo("Steel");
     }
 
     @Test
     void findByNameContainingIgnoreCase_shouldReturnMatchingMaterials() {
-        var material1 = Material.builder().name("Iron Ore").tier(1).build();
-        var material2 = Material.builder().name("IRON BAR").tier(2).build();
+        var material1 = Material.builder().code("IRON_ORE").name("Iron Ore").tier(1).build();
+        var material2 = Material.builder().code("IRON_BAR").name("IRON BAR").tier(2).build();
         materialRepository.save(material1);
         materialRepository.save(material2);
 
@@ -91,10 +92,10 @@ class MaterialRepositoryIntegrationTest {
 
     @Test
     void findByIdWithResourceType_shouldFetchResourceType() {
-        var resourceType = ResourceType.builder().name("Metal").build();
+        var resourceType = ResourceType.builder().code("METAL").name("Metal").build();
         var savedRt = resourceTypeRepository.save(resourceType);
 
-        var material = Material.builder().name("Iron").tier(1).resourceType(savedRt).build();
+        var material = Material.builder().code("IRON").name("Iron").tier(1).resourceType(savedRt).build();
         var saved = materialRepository.save(material);
 
         var found = materialRepository.findByIdWithResourceType(saved.getId());

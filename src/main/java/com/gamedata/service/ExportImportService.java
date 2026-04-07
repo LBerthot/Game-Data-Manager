@@ -73,27 +73,31 @@ public class ExportImportService {
     }
 
     private Map.Entry<Long, Long> importSkill(SkillDTO skill) {
-        var created = skillService.create(new SkillDTO(null, skill.name(), skill.description(), skill.color()));
+        var created = skillService.create(SkillDTO.builder()
+                .code(skill.code()).name(skill.name()).description(skill.description())
+                .color(skill.color()).category(skill.category())
+                .characteristicLinks(skill.characteristicLinks())
+                .abilityCount(0).actionCount(0).build());
         return Map.entry(skill.id(), created.id());
     }
 
     private Map.Entry<Long, Long> importResourceType(ResourceTypeDTO rt) {
         var created = resourceTypeService.create(new ResourceTypeDTO(
-                null, rt.name(), rt.description(), rt.durability(),
+                null, rt.code(), rt.name(), rt.description(), rt.durability(),
                 rt.weight(), rt.inflammability(), rt.decayRate(), 0));
         return Map.entry(rt.id(), created.id());
     }
 
     private Map.Entry<Long, Long> importMaterial(MaterialDTO material, Map<Long, Long> rtMap) {
         var newRtId = remapId(material.resourceTypeId(), rtMap);
-        var created = materialService.create(new MaterialDTO(null, material.name(), material.tier(), newRtId, ""));
+        var created = materialService.create(new MaterialDTO(null, material.code(), material.name(), material.tier(), newRtId, ""));
         return Map.entry(material.id(), created.id());
     }
 
     private Map.Entry<Long, Long> importResearch(ResearchDTO research, Map<Long, Long> skillMap) {
         var newSkillId = remapId(research.skillId(), skillMap);
         var created = researchService.create(new ResearchDTO(
-                null, research.name(), research.tier(), research.description(),
+                null, research.code(), research.name(), research.tier(), research.description(),
                 newSkillId, "", Set.of(), List.of(), 0, List.of(), research.gameplayWeight()));
         return Map.entry(research.id(), created.id());
     }
@@ -106,7 +110,7 @@ public class ExportImportService {
                 if (!newPrereqIds.isEmpty()) {
                     var newId = researchMap.get(research.id());
                     researchService.findById(newId).ifPresent(r -> researchService.update(new ResearchDTO(
-                            r.id(), r.name(), r.tier(), r.description(),
+                            r.id(), r.code(), r.name(), r.tier(), r.description(),
                             r.skillId(), r.skillName(), newPrereqIds, List.of(),
                             r.unlockedItemCount(), r.unlockedItemNames(), r.gameplayWeight())));
                 }
@@ -117,7 +121,7 @@ public class ExportImportService {
     private void importItems(List<ItemDTO> items, Map<Long, Long> materialMap, Map<Long, Long> rtMap, Map<Long, Long> researchMap) {
         for (var item : items) {
             itemService.create(new ItemDTO(
-                    null, item.name(), item.type(), item.tier(), item.description(),
+                    null, item.code(), item.name(), item.type(), item.tier(), item.description(),
                     remapIds(item.materialIds(), materialMap), List.of(),
                     remapIds(item.resourceTypeIds(), rtMap), List.of(),
                     remapId(item.researchId(), researchMap), ""));
@@ -153,10 +157,10 @@ public class ExportImportService {
 
     private void exportSkillsToCsv(Path filePath) throws IOException {
         try (var writer = new CSVWriter(new FileWriter(filePath.toFile()))) {
-            writer.writeNext(new String[]{"id", "name", DESCRIPTION});
+            writer.writeNext(new String[]{"id", "code", "name", DESCRIPTION});
             for (var skill : skillService.findAll()) {
                 writer.writeNext(new String[]{
-                        String.valueOf(skill.id()), skill.name(), skill.description()
+                        String.valueOf(skill.id()), skill.code(), skill.name(), skill.description()
                 });
             }
         }
@@ -164,10 +168,10 @@ public class ExportImportService {
 
     private void exportResourceTypesToCsv(Path filePath) throws IOException {
         try (var writer = new CSVWriter(new FileWriter(filePath.toFile()))) {
-            writer.writeNext(new String[]{"id", "name", DESCRIPTION, "durability", "weight", "inflammability", "decayRate"});
+            writer.writeNext(new String[]{"id", "code", "name", DESCRIPTION, "durability", "weight", "inflammability", "decayRate"});
             for (var rt : resourceTypeService.findAll()) {
                 writer.writeNext(new String[]{
-                        String.valueOf(rt.id()), rt.name(), rt.description(),
+                        String.valueOf(rt.id()), rt.code(), rt.name(), rt.description(),
                         String.valueOf(rt.durability()), String.valueOf(rt.weight()),
                         String.valueOf(rt.inflammability()), String.valueOf(rt.decayRate())
                 });
@@ -177,10 +181,10 @@ public class ExportImportService {
 
     private void exportMaterialsToCsv(Path filePath) throws IOException {
         try (var writer = new CSVWriter(new FileWriter(filePath.toFile()))) {
-            writer.writeNext(new String[]{"id", "name", "tier", "resourceTypeId"});
+            writer.writeNext(new String[]{"id", "code", "name", "tier", "resourceTypeId"});
             for (var material : materialService.findAll()) {
                 writer.writeNext(new String[]{
-                        String.valueOf(material.id()), material.name(),
+                        String.valueOf(material.id()), material.code(), material.name(),
                         String.valueOf(material.tier()),
                         material.resourceTypeId() != null ? String.valueOf(material.resourceTypeId()) : ""
                 });
@@ -190,10 +194,10 @@ public class ExportImportService {
 
     private void exportItemsToCsv(Path filePath) throws IOException {
         try (var writer = new CSVWriter(new FileWriter(filePath.toFile()))) {
-            writer.writeNext(new String[]{"id", "name", "type", "tier", DESCRIPTION, "researchId"});
+            writer.writeNext(new String[]{"id", "code", "name", "type", "tier", DESCRIPTION, "researchId"});
             for (var item : itemService.findAll()) {
                 writer.writeNext(new String[]{
-                        String.valueOf(item.id()), item.name(), item.type(),
+                        String.valueOf(item.id()), item.code(), item.name(), item.type(),
                         String.valueOf(item.tier()), item.description(),
                         item.researchId() != null ? String.valueOf(item.researchId()) : ""
                 });
@@ -203,10 +207,10 @@ public class ExportImportService {
 
     private void exportResearchesToCsv(Path filePath) throws IOException {
         try (var writer = new CSVWriter(new FileWriter(filePath.toFile()))) {
-            writer.writeNext(new String[]{"id", "name", "tier", DESCRIPTION, "skillId", "gameplayWeight"});
+            writer.writeNext(new String[]{"id", "code", "name", "tier", DESCRIPTION, "skillId", "gameplayWeight"});
             for (var research : researchService.findAll()) {
                 writer.writeNext(new String[]{
-                        String.valueOf(research.id()), research.name(),
+                        String.valueOf(research.id()), research.code(), research.name(),
                         String.valueOf(research.tier()), research.description(),
                         research.skillId() != null ? String.valueOf(research.skillId()) : "",
                         research.gameplayWeight() != null ? String.valueOf(research.gameplayWeight()) : "0"

@@ -24,6 +24,7 @@ public class ResourceTypeService {
         validateResourceType(dto);
 
         var resourceType = ResourceType.builder()
+                .code(dto.code())
                 .name(dto.name())
                 .description(dto.description())
                 .durability(dto.durability())
@@ -42,6 +43,7 @@ public class ResourceTypeService {
 
         var resourceType = resourceTypeRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Resource type not found: ".concat(dto.id().toString())));
 
+        resourceType.setCode(dto.code());
         resourceType.setName(dto.name());
         resourceType.setDescription(dto.description());
         resourceType.setDurability(dto.durability());
@@ -70,7 +72,20 @@ public class ResourceTypeService {
         return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    public boolean existsByCode(String code) {
+        return resourceTypeRepository.existsByCode(code);
+    }
+
+    public boolean existsByCode(String code, Long excludeId) {
+        return resourceTypeRepository.findByCode(code)
+                .map(rt -> !rt.getId().equals(excludeId))
+                .orElse(false);
+    }
+
     private void validateResourceType(ResourceTypeDTO dto) {
+        if (dto.code() == null || dto.code().isBlank()) {
+            throw new IllegalArgumentException("Resource type code cannot be empty");
+        }
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Resource type name cannot be empty");
         }

@@ -14,9 +14,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MaterialServiceTest {
@@ -36,7 +37,7 @@ class MaterialServiceTest {
 
     @Test
     void create_shouldSaveAndReturnMaterial() {
-        MaterialDTO inputDto = new MaterialDTO(null, "Iron", 2, null, "");
+        MaterialDTO inputDto = new MaterialDTO(null, "IRON", "Iron", 2, null, "");
         Material savedMaterial = new Material("Iron", 2);
         savedMaterial.setId(1L);
 
@@ -55,7 +56,7 @@ class MaterialServiceTest {
         ResourceType resourceType = new ResourceType("Metal");
         resourceType.setId(1L);
 
-        MaterialDTO inputDto = new MaterialDTO(null, "Iron", 2, 1L, "Metal");
+        MaterialDTO inputDto = new MaterialDTO(null, "IRON", "Iron", 2, 1L, "Metal");
         Material savedMaterial = new Material("Iron", 2);
         savedMaterial.setId(1L);
         savedMaterial.setResourceType(resourceType);
@@ -72,7 +73,7 @@ class MaterialServiceTest {
 
     @Test
     void create_withInvalidTier_shouldThrowException() {
-        MaterialDTO inputDto = new MaterialDTO(null, "Iron", 7, null, "");
+        MaterialDTO inputDto = new MaterialDTO(null, "IRON", "Iron", 7, null, "");
 
         assertThatThrownBy(() -> materialService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -81,7 +82,7 @@ class MaterialServiceTest {
 
     @Test
     void create_withZeroTier_shouldThrowException() {
-        MaterialDTO inputDto = new MaterialDTO(null, "Iron", 0, null, "");
+        MaterialDTO inputDto = new MaterialDTO(null, "IRON", "Iron", 0, null, "");
 
         assertThatThrownBy(() -> materialService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -90,7 +91,7 @@ class MaterialServiceTest {
 
     @Test
     void create_withEmptyName_shouldThrowException() {
-        MaterialDTO inputDto = new MaterialDTO(null, "", 1, null, "");
+        MaterialDTO inputDto = new MaterialDTO(null, "IRON", "", 1, null, "");
 
         assertThatThrownBy(() -> materialService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -99,7 +100,7 @@ class MaterialServiceTest {
 
     @Test
     void update_shouldUpdateAndReturnMaterial() {
-        MaterialDTO inputDto = new MaterialDTO(1L, "Updated Iron", 3, null, "");
+        MaterialDTO inputDto = new MaterialDTO(1L, "IRON", "Updated Iron", 3, null, "");
         Material existingMaterial = new Material("Iron", 2);
         existingMaterial.setId(1L);
 

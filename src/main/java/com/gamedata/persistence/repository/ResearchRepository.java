@@ -12,6 +12,10 @@ public interface ResearchRepository extends JpaRepository<Research, Long> {
 
     Optional<Research> findByName(String name);
 
+    boolean existsByCode(String code);
+
+    Optional<Research> findByCode(String code);
+
     @Query("SELECT DISTINCT r FROM Research r LEFT JOIN FETCH r.skill WHERE r.tier = :tier ORDER BY r.name")
     List<Research> findByTierWithSkill(@Param("tier") Integer tier);
 

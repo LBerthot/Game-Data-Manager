@@ -48,7 +48,10 @@ mvn package -DskipTests && java --enable-preview -jar target/game-data-manager-1
 - **Items** — Objets lies aux recherches et materiaux
 - **Materials** — Materiaux de craft avec tier et type de ressource
 - **Resource Types** — Types de ressources (proprietes de base)
-- **Skills** — Competences associees aux recherches
+- **Skills** — Competences associees aux recherches, avec categories
+- **Characteristics** — Caracteristiques (FOR, AGI, INT, etc.) liees aux competences
+- **Abilities** — Aptitudes debloquees par competence aux niveaux 10, 20, ..., 100
+- **Skill Actions** — Actions associees aux competences avec distribution XP
 
 ### Visualisation & Analyse
 - **Tech Tree** — Vue interactive de l'arbre de technologies
@@ -71,7 +74,7 @@ mvn package -DskipTests && java --enable-preview -jar target/game-data-manager-1
 - **Spring Data JPA** — Repositories avec Hibernate
 - **H2 Database** — Base embarquee fichier (mode offline)
 - **Lombok** — Reduction du boilerplate
-- **135 tests** — Couverture complete (unitaires + integration)
+- **287 tests** — Couverture complete (unitaires + integration)
 
 ### Project Structure
 ```java
@@ -95,32 +98,14 @@ src/main/java/com/gamedata/
 
 ### Prochaines fonctionnalites
 
-#### 1. Systeme de Caracteristiques (Characteristics)
-- Entite **Characteristic** (FOR, AGI, INT, etc.)
-- Liaison **Skill <-> Characteristic** avec poids (ex: Combat = FOR 60% + AGI 40%)
-- Categories de competences (Survie, Craft, Combat, etc.)
+#### 1. Systeme de Versioning des Donnees
+- **Categorisation** — Distinction visuelle des sources de donnees :
+  - **Core** — Donnees du jeu de base
+  - **Mod "Nom"** — Modifications communautaires
+- **Versionning progressif** — Evolution matrice (ex: Core 1.0 → Core 1.1 → Core 1.2)
+- **Visualisation** — Filtres et indicateurs de provenance des donnees dans l'interface
 
-#### 2. Systeme d'Aptitudes (Abilities)
-- **Abilities** par competence — aptitudes debloquees aux niveaux 10, 20, ..., 100
-- Limite de 10 aptitudes max par competence
-- Niveaux multiples de 10 uniquement
-
-#### 3. Systeme d'Actions & XP
-- **SkillAction** — Actions associees a une competence
-- **XP split** : 70% competence, 30% caracteristiques
-- Distribution configurable des 30% entre les caracteristiques liees
-
-#### 4. Ameliorations d'equilibrage
-Nouveaux checks automatiques :
-- Competence sans categorie
-- Competence sans caracteristiques liees
-- Somme des poids caracteristiques != 100%
-- Competence sans aptitudes
-- Competence avec < 10 aptitudes
-- Action sans distribution XP
-- Etc.
-
-#### 5. Installeur Windows (.exe)
+#### 2. Installeur Windows (.exe)
 - JRE embarque (pas besoin d'installer Java)
 - Installeur classique avec choix du repertoire
 - Raccourcis menu Demarrer + bureau
@@ -131,7 +116,7 @@ Nouveaux checks automatiques :
 ## Testing
 
 ```bash
-# Run all tests (135 tests)
+# Run all tests (287 tests)
 mvn test
 ```
 

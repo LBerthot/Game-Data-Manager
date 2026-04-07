@@ -36,6 +36,7 @@ public class ItemService {
         validateItem(dto);
 
         var item = Item.builder()
+                .code(dto.code())
                 .name(dto.name())
                 .type(dto.type())
                 .tier(dto.tier())
@@ -56,6 +57,7 @@ public class ItemService {
 
         var item = itemRepository.findByIdWithRelations(dto.id()).orElseThrow(() -> new IllegalArgumentException("Item not found: ".concat(dto.id().toString())));
 
+        item.setCode(dto.code());
         item.setName(dto.name());
         item.setType(dto.type());
         item.setTier(dto.tier());
@@ -128,7 +130,20 @@ public class ItemService {
         return EntityMapper.toItemDTOList(itemRepository.findItemsWithoutResearch());
     }
 
+    public boolean existsByCode(String code) {
+        return itemRepository.existsByCode(code);
+    }
+
+    public boolean existsByCode(String code, Long excludeId) {
+        return itemRepository.findByCode(code)
+                .map(item -> !item.getId().equals(excludeId))
+                .orElse(false);
+    }
+
     private void validateItem(ItemDTO dto) {
+        if (dto.code() == null || dto.code().isBlank()) {
+            throw new IllegalArgumentException("Item code cannot be empty");
+        }
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Item name cannot be empty");
         }

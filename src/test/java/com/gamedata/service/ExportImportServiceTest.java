@@ -12,9 +12,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -57,11 +59,11 @@ class ExportImportServiceTest {
     @Test
     void exportToJson_shouldExportDataCorrectly(@TempDir Path tempDir) throws IOException {
         var filePath = tempDir.resolve("export.json");
-        var skill = new SkillDTO(1L, "Combat", "Combat desc", "#ff0000");
-        var resourceType = new ResourceTypeDTO(1L, "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0);
-        var material = new MaterialDTO(1L, "Iron", 1, null, null);
-        var item = new ItemDTO(1L, "Sword", "Weapon", 1, "A sword", Set.of(), List.of(), Set.of(), List.of(), null, null);
-        var research = new ResearchDTO(1L, "Weapons", 1, "Research", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var skill = SkillDTO.builder().id(1L).name("Combat").description("Combat desc").color("#ff0000").build();
+        var resourceType = new ResourceTypeDTO(1L, "METAL", "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0);
+        var material = new MaterialDTO(1L, "IRON", "Iron", 1, null, null);
+        var item = new ItemDTO(1L, "SWORD", "Sword", "Weapon", 1, "A sword", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var research = new ResearchDTO(1L, "WEAPONS", "Weapons", 1, "Research", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(skillService.findAll()).thenReturn(List.of(skill));
         when(resourceTypeService.findAll()).thenReturn(List.of(resourceType));
@@ -79,19 +81,19 @@ class ExportImportServiceTest {
     void importFromJson_shouldCreateEntities(@TempDir Path tempDir) throws IOException {
         var filePath = tempDir.resolve("import.json");
         var exportData = new ExportImportService.ExportData(
-                List.of(new SkillDTO(1L, "Combat", "Combat desc", "#ff0000")),
-                List.of(new ResourceTypeDTO(2L, "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0)),
-                List.of(new MaterialDTO(3L, "Iron", 1, 2L, "Metal")),
+                List.of(SkillDTO.builder().id(1L).name("Combat").description("Combat desc").color("#ff0000").build()),
+                List.of(new ResourceTypeDTO(2L, "METAL", "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0)),
+                List.of(new MaterialDTO(3L, "IRON", "Iron", 1, 2L, "Metal")),
                 List.of(),
-                List.of(new ResearchDTO(4L, "Weapons", 1, "Research", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0))
+                List.of(new ResearchDTO(4L, "WEAPONS", "Weapons", 1, "Research", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0))
         );
 
         new ObjectMapper().writeValue(filePath.toFile(), exportData);
 
-        when(skillService.create(any())).thenReturn(new SkillDTO(10L, "Combat", "Combat desc", "#ff0000"));
-        when(resourceTypeService.create(any())).thenReturn(new ResourceTypeDTO(20L, "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0));
-        when(materialService.create(any())).thenReturn(new MaterialDTO(30L, "Iron", 1, 20L, "Metal"));
-        when(researchService.create(any())).thenReturn(new ResearchDTO(40L, "Weapons", 1, "Research", 10L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0));
+        when(skillService.create(any())).thenReturn(SkillDTO.builder().id(10L).name("Combat").description("Combat desc").color("#ff0000").build());
+        when(resourceTypeService.create(any())).thenReturn(new ResourceTypeDTO(20L, "METAL", "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0));
+        when(materialService.create(any())).thenReturn(new MaterialDTO(30L, "IRON", "Iron", 1, 20L, "Metal"));
+        when(researchService.create(any())).thenReturn(new ResearchDTO(40L, "WEAPONS", "Weapons", 1, "Research", 10L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0));
 
         exportImportService.importFromJson(filePath);
 
@@ -124,11 +126,11 @@ class ExportImportServiceTest {
     @Test
     void exportToCsv_shouldWriteCorrectData(@TempDir Path tempDir) throws IOException {
         var exportDir = tempDir.resolve("csv_export");
-        var skill = new SkillDTO(1L, "Combat", "Combat desc", "#ff0000");
-        var resourceType = new ResourceTypeDTO(1L, "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0);
-        var material = new MaterialDTO(1L, "Iron", 1, 1L, "Metal");
-        var item = new ItemDTO(1L, "Sword", "Weapon", 1, "A sword", Set.of(), List.of(), Set.of(), List.of(), 1L, "Combat");
-        var research = new ResearchDTO(1L, "Weapons", 1, "Research", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0);
+        var skill = SkillDTO.builder().id(1L).name("Combat").description("Combat desc").color("#ff0000").build();
+        var resourceType = new ResourceTypeDTO(1L, "METAL", "Metal", "Metal desc", 100.0, 50.0, 0.1, 0.01, 0);
+        var material = new MaterialDTO(1L, "IRON", "Iron", 1, 1L, "Metal");
+        var item = new ItemDTO(1L, "SWORD", "Sword", "Weapon", 1, "A sword", Set.of(), List.of(), Set.of(), List.of(), 1L, "Combat");
+        var research = new ResearchDTO(1L, "WEAPONS", "Weapons", 1, "Research", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(skillService.findAll()).thenReturn(List.of(skill));
         when(resourceTypeService.findAll()).thenReturn(List.of(resourceType));
@@ -139,7 +141,7 @@ class ExportImportServiceTest {
         exportImportService.exportToCsv(exportDir);
 
         var skillsContent = Files.readString(exportDir.resolve("skills.csv"));
-        assertThat(skillsContent).contains("Combat").contains("\"id\",\"name\",\"description\"");
+        assertThat(skillsContent).contains("Combat").contains("\"id\",\"code\",\"name\",\"description\"");
     }
 
     @Test
@@ -151,15 +153,15 @@ class ExportImportServiceTest {
                 List.of(),
                 List.of(),
                 List.of(
-                        new ResearchDTO(1L, "Basic", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0),
-                        new ResearchDTO(2L, "Advanced", 2, "", null, null, Set.of(1L), List.of("Basic"), 0, List.of(), 0.0)
+                        new ResearchDTO(1L, "BASIC", "Basic", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0),
+                        new ResearchDTO(2L, "ADVANCED", "Advanced", 2, "", null, null, Set.of(1L), List.of("Basic"), 0, List.of(), 0.0)
                 )
         );
 
         new ObjectMapper().writeValue(filePath.toFile(), exportData);
 
-        var basicResearch = new ResearchDTO(10L, "Basic", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
-        var advancedResearch = new ResearchDTO(20L, "Advanced", 2, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var basicResearch = new ResearchDTO(10L, "BASIC", "Basic", 1, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
+        var advancedResearch = new ResearchDTO(20L, "ADVANCED", "Advanced", 2, "", null, null, Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(researchService.create(any()))
                 .thenReturn(basicResearch, advancedResearch);
@@ -175,16 +177,16 @@ class ExportImportServiceTest {
         var filePath = tempDir.resolve("import.json");
         var exportData = new ExportImportService.ExportData(
                 List.of(),
-                List.of(new ResourceTypeDTO(1L, "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0)),
-                List.of(new MaterialDTO(2L, "Iron", 1, 1L, "Metal")),
-                List.of(new ItemDTO(3L, "Sword", "Weapon", 1, "", Set.of(2L), List.of("Iron"), Set.of(1L), List.of("Metal"), null, null)),
+                List.of(new ResourceTypeDTO(1L, "METAL", "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0)),
+                List.of(new MaterialDTO(2L, "IRON", "Iron", 1, 1L, "Metal")),
+                List.of(new ItemDTO(3L, "SWORD", "Sword", "Weapon", 1, "", Set.of(2L), List.of("Iron"), Set.of(1L), List.of("Metal"), null, null)),
                 List.of()
         );
 
         new ObjectMapper().writeValue(filePath.toFile(), exportData);
 
-        when(resourceTypeService.create(any())).thenReturn(new ResourceTypeDTO(10L, "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0));
-        when(materialService.create(any())).thenReturn(new MaterialDTO(20L, "Iron", 1, 10L, "Metal"));
+        when(resourceTypeService.create(any())).thenReturn(new ResourceTypeDTO(10L, "METAL", "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0));
+        when(materialService.create(any())).thenReturn(new MaterialDTO(20L, "IRON", "Iron", 1, 10L, "Metal"));
 
         exportImportService.importFromJson(filePath);
 

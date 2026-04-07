@@ -8,6 +8,7 @@ import java.util.Set;
 @Builder
 public record ItemDTO(
         Long id,
+        String code,
         String name,
         String type,
         Integer tier,
@@ -22,6 +23,7 @@ public record ItemDTO(
     public static ItemDTO empty() {
         return ItemDTO.builder()
                 .id(null)
+                .code("")
                 .name("")
                 .type("")
                 .tier(1)
