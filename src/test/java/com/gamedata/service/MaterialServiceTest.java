@@ -104,7 +104,6 @@ class MaterialServiceTest {
         Material existingMaterial = new Material("Iron", 2);
         existingMaterial.setId(1L);
 
-        when(materialRepository.findById(1L)).thenReturn(Optional.of(existingMaterial));
         when(materialRepository.save(any(Material.class))).thenReturn(existingMaterial);
         when(materialRepository.findByIdWithResourceType(1L)).thenReturn(Optional.of(existingMaterial));
 

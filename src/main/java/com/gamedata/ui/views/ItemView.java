@@ -6,26 +6,16 @@ import com.gamedata.service.ItemService;
 import com.gamedata.service.MaterialService;
 import com.gamedata.service.ResearchService;
 import com.gamedata.service.ResourceTypeService;
-import com.gamedata.ui.components.ActionBar;
-import com.gamedata.ui.components.TableSortHelper;
-import com.gamedata.ui.components.TierBadge;
+import com.gamedata.ui.components.TableColumns;
 import com.gamedata.ui.dialogs.ItemDialog;
-import javafx.beans.property.SimpleIntegerProperty;
-import javafx.beans.property.SimpleLongProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
 
 import java.util.List;
 
-public class ItemView extends VBox implements RefreshableView {
+public class ItemView extends AbstractCrudView<ItemDTO> {
+
     private static final String ALL_TIERS = "All Tiers";
     private static final String ALL_TYPES = "All Types";
     private static final String ALL_RESEARCHES = "All Researches";
@@ -36,11 +26,6 @@ public class ItemView extends VBox implements RefreshableView {
     private final MaterialService materialService;
     private final ResourceTypeService resourceTypeService;
     private final ResearchService researchService;
-    private final TableView<ItemDTO> tableView;
-    private final ObservableList<ItemDTO> items;
-    private final FilteredList<ItemDTO> filteredItems;
-    private final SortedList<ItemDTO> sortedItems;
-    private final ActionBar actionBar;
     private final ComboBox<String> tierFilter;
     private final ComboBox<String> typeFilter;
     private final ComboBox<String> researchFilter;
@@ -48,47 +33,18 @@ public class ItemView extends VBox implements RefreshableView {
     private final ComboBox<String> resourceFilter;
 
     public ItemView() {
+        super("Items");
         this.itemService = SpringContext.getBean(ItemService.class);
         this.materialService = SpringContext.getBean(MaterialService.class);
         this.resourceTypeService = SpringContext.getBean(ResourceTypeService.class);
         this.researchService = SpringContext.getBean(ResearchService.class);
-        this.items = FXCollections.observableArrayList();
-        this.filteredItems = new FilteredList<>(items, _ -> true);
-        this.sortedItems = new SortedList<>(filteredItems);
 
-        setPadding(new Insets(20));
-        setSpacing(15);
+        tierFilter = buildFixedCombo(ALL_TIERS, "Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5", "Tier 6");
+        typeFilter = buildFixedCombo(ALL_TYPES);
+        researchFilter = buildFixedCombo(ALL_RESEARCHES);
+        materialFilter = buildFixedCombo(ALL_MATERIALS);
+        resourceFilter = buildFixedCombo(ALL_RESOURCES);
 
-        Label title = new Label("Items");
-        title.getStyleClass().add("content-header");
-
-        actionBar = new ActionBar();
-        
-        tierFilter = new ComboBox<>();
-        tierFilter.getItems().addAll(ALL_TIERS, "Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5", "Tier 6");
-        tierFilter.setValue(ALL_TIERS);
-        tierFilter.setOnAction(_ -> applyFilters());
-
-        typeFilter = new ComboBox<>();
-        typeFilter.getItems().add(ALL_TYPES);
-        typeFilter.setValue(ALL_TYPES);
-        typeFilter.setOnAction(_ -> applyFilters());
-
-        researchFilter = new ComboBox<>();
-        researchFilter.getItems().add(ALL_RESEARCHES);
-        researchFilter.setValue(ALL_RESEARCHES);
-        researchFilter.setOnAction(_ -> applyFilters());
-
-        materialFilter = new ComboBox<>();
-        materialFilter.getItems().add(ALL_MATERIALS);
-        materialFilter.setValue(ALL_MATERIALS);
-        materialFilter.setOnAction(_ -> applyFilters());
-
-        resourceFilter = new ComboBox<>();
-        resourceFilter.getItems().add(ALL_RESOURCES);
-        resourceFilter.setValue(ALL_RESOURCES);
-        resourceFilter.setOnAction(_ -> applyFilters());
-        
         FlowPane filterPane = new FlowPane(10, 10);
         filterPane.setPadding(new Insets(5, 0, 5, 0));
         filterPane.getChildren().addAll(
@@ -98,34 +54,78 @@ public class ItemView extends VBox implements RefreshableView {
                 new Label("Material:"), materialFilter,
                 new Label("Resource:"), resourceFilter
         );
-        
-        setupActionBar();
 
-        tableView = createTableView();
-        VBox.setVgrow(tableView, Priority.ALWAYS);
-
-        getChildren().addAll(title, actionBar, filterPane, tableView);
-        
-        refresh();
+        initialize(filterPane);
     }
 
-    private void setupActionBar() {
-        actionBar.getSearchField().textProperty().addListener((_, _, _) -> applyFilters());
-        actionBar.getAddButton().setOnAction(_ -> showAddDialog());
-        actionBar.getEditButton().setOnAction(_ -> showEditDialog());
-        actionBar.getDeleteButton().setOnAction(_ -> deleteSelected());
-        actionBar.getRefreshButton().setOnAction(_ -> refresh());
+    private ComboBox<String> buildFixedCombo(String allLabel, String... extraValues) {
+        var combo = new ComboBox<String>();
+        combo.getItems().add(allLabel);
+        combo.getItems().addAll(extraValues);
+        combo.setValue(allLabel);
+        combo.setOnAction(_ -> applyFilters());
+        return combo;
     }
 
-    private void applyFilters() {
-        var searchText = actionBar.getSearchField().getText();
+    @Override
+    protected List<TableColumn<ItemDTO, ?>> createColumns() {
+        return List.of(
+                TableColumns.idColumn(ItemDTO::id),
+                TableColumns.column("Code", 120, ItemDTO::code),
+                TableColumns.column("Name", 170, ItemDTO::name),
+                TableColumns.column("Type", 110, ItemDTO::type),
+                TableColumns.tierColumn(ItemDTO::tier),
+                TableColumns.column("Research", 150, ItemDTO::researchName),
+                TableColumns.column("Materials", 150, i -> i.materialNames() != null ? String.join(", ", i.materialNames()) : ""),
+                TableColumns.column("Resource Types", 120, i -> i.resourceTypeNames() != null ? String.join(", ", i.resourceTypeNames()) : ""));
+    }
+
+    @Override
+    protected List<ItemDTO> loadItems() {
+        return itemService.findAll();
+    }
+
+    @Override
+    protected void afterRefresh() {
+        rebuildCombo(typeFilter, ALL_TYPES, items.stream().map(ItemDTO::type).distinct().sorted().toList());
+        rebuildCombo(researchFilter, ALL_RESEARCHES,
+                items.stream().map(ItemDTO::researchName).filter(s -> s != null && !s.isEmpty()).distinct().sorted().toList());
+        rebuildCombo(materialFilter, ALL_MATERIALS,
+                items.stream().filter(i -> i.materialNames() != null).flatMap(i -> i.materialNames().stream()).distinct().sorted().toList());
+        rebuildCombo(resourceFilter, ALL_RESOURCES,
+                items.stream().filter(i -> i.resourceTypeNames() != null).flatMap(i -> i.resourceTypeNames().stream()).distinct().sorted().toList());
+    }
+
+    @Override
+    protected Dialog<ItemDTO> buildDialog(ItemDTO existing) {
+        return new ItemDialog(existing, materialService.findAll(), resourceTypeService.findAll(), researchService.findAll());
+    }
+
+    @Override
+    protected Long idOf(ItemDTO item) {
+        return item.id();
+    }
+
+    @Override
+    protected String nameOf(ItemDTO item) {
+        return item.name();
+    }
+
+    @Override
+    protected String entityLabel() {
+        return "Item";
+    }
+
+    @Override
+    protected void applyFilters() {
+        var filter = searchText() == null ? "" : searchText().toLowerCase();
         var tierValue = tierFilter.getValue();
         var typeValue = typeFilter.getValue();
         var researchValue = researchFilter.getValue();
         var materialValue = materialFilter.getValue();
         var resourceValue = resourceFilter.getValue();
 
-        filteredItems.setPredicate(item -> matchesSearch(item, searchText)
+        filteredItems.setPredicate(item -> matchesSearch(item, filter)
                 && matchesTier(item, tierValue)
                 && matchesType(item, typeValue)
                 && matchesResearch(item, researchValue)
@@ -133,15 +133,14 @@ public class ItemView extends VBox implements RefreshableView {
                 && matchesResource(item, resourceValue));
     }
 
-    private static boolean matchesSearch(ItemDTO item, String searchText) {
-        if (searchText == null || searchText.isEmpty()) return true;
-        var filter = searchText.toLowerCase();
-        return (item.code() != null && item.code().toLowerCase().contains(filter)) ||
-                item.name().toLowerCase().contains(filter) ||
-                item.type().toLowerCase().contains(filter) ||
-                (item.researchName() != null && item.researchName().toLowerCase().contains(filter)) ||
-                (item.materialNames() != null && item.materialNames().stream().anyMatch(m -> m.toLowerCase().contains(filter))) ||
-                (item.resourceTypeNames() != null && item.resourceTypeNames().stream().anyMatch(r -> r.toLowerCase().contains(filter)));
+    private static boolean matchesSearch(ItemDTO item, String filter) {
+        if (filter.isEmpty()) return true;
+        return containsIgnoreCase(item.code(), filter) ||
+                containsIgnoreCase(item.name(), filter) ||
+                containsIgnoreCase(item.type(), filter) ||
+                containsIgnoreCase(item.researchName(), filter) ||
+                (item.materialNames() != null && item.materialNames().stream().anyMatch(m -> containsIgnoreCase(m, filter))) ||
+                (item.resourceTypeNames() != null && item.resourceTypeNames().stream().anyMatch(r -> containsIgnoreCase(r, filter)));
     }
 
     private static boolean matchesTier(ItemDTO item, String tierValue) {
@@ -169,125 +168,18 @@ public class ItemView extends VBox implements RefreshableView {
         return item.resourceTypeNames() != null && item.resourceTypeNames().contains(resourceValue);
     }
 
-    private TableView<ItemDTO> createTableView() {
-        TableView<ItemDTO> table = new TableView<>();
-        sortedItems.comparatorProperty().bind(table.comparatorProperty());
-        table.setItems(sortedItems);
-
-        var idCol = new TableColumn<ItemDTO, Long>("ID");
-        idCol.setCellValueFactory(cell -> new SimpleLongProperty(cell.getValue().id()).asObject());
-        idCol.setPrefWidth(55);
-
-        var codeCol = new TableColumn<ItemDTO, String>("Code");
-        codeCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().code()));
-        codeCol.setPrefWidth(120);
-
-        var nameCol = new TableColumn<ItemDTO, String>("Name");
-        nameCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().name()));
-        nameCol.setPrefWidth(170);
-
-        var typeCol = new TableColumn<ItemDTO, String>("Type");
-        typeCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().type()));
-        typeCol.setPrefWidth(110);
-
-        var tierCol = new TableColumn<ItemDTO, Integer>("Tier");
-        tierCol.setCellValueFactory(cell -> new SimpleIntegerProperty(cell.getValue().tier()).asObject());
-        tierCol.setPrefWidth(60);
-        tierCol.setCellFactory(_ -> new TableCell<>() {
-            @Override
-            protected void updateItem(Integer tier, boolean empty) {
-                super.updateItem(tier, empty);
-                setGraphic(empty || tier == null ? null : new TierBadge(tier));
-            }
-        });
-
-        var researchCol = new TableColumn<ItemDTO, String>("Research");
-        researchCol.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().researchName()));
-        researchCol.setPrefWidth(150);
-
-        var materialsCol = new TableColumn<ItemDTO, String>("Materials");
-        materialsCol.setCellValueFactory(cell -> {
-            var names = cell.getValue().materialNames();
-            return new SimpleStringProperty(names != null ? String.join(", ", names) : "");
-        });
-        materialsCol.setPrefWidth(150);
-
-        var resourceTypesCol = new TableColumn<ItemDTO, String>("Resource Types");
-        resourceTypesCol.setCellValueFactory(cell -> {
-            var names = cell.getValue().resourceTypeNames();
-            return new SimpleStringProperty(names != null ? String.join(", ", names) : "");
-        });
-        resourceTypesCol.setPrefWidth(120);
-
-        table.getColumns().addAll(List.of(idCol, codeCol, nameCol, typeCol, tierCol, researchCol, materialsCol, resourceTypesCol));
-
-        table.getSelectionModel().selectedItemProperty().addListener((_, _, newSel) ->
-                actionBar.setSelectionState(newSel != null));
-
-        table.setRowFactory(_ -> {
-            var row = new TableRow<ItemDTO>();
-            row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && !row.isEmpty()) showEditDialog();
-            });
-            return row;
-        });
-
-        TableSortHelper.install(table);
-        return table;
-    }
-
-    private void showAddDialog() {
-        new ItemDialog(null, materialService.findAll(), resourceTypeService.findAll(), researchService.findAll())
-                .showAndWait().ifPresent(dto -> {
-                    itemService.create(dto);
-                    refresh();
-                });
-    }
-
-    private void showEditDialog() {
-        var selected = tableView.getSelectionModel().getSelectedItem();
-        if (selected == null) return;
-
-        new ItemDialog(selected, materialService.findAll(), resourceTypeService.findAll(), researchService.findAll())
-                .showAndWait().ifPresent(dto -> {
-                    itemService.update(dto);
-                    refresh();
-                });
-    }
-
-    private void deleteSelected() {
-        var selected = tableView.getSelectionModel().getSelectedItem();
-        if (selected == null) return;
-
-        var confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Delete Item");
-        confirm.setHeaderText("Delete %s?".formatted(selected.name()));
-        confirm.setContentText("This action cannot be undone.");
-
-        confirm.showAndWait()
-                .filter(btn -> btn == ButtonType.OK)
-                .ifPresent(_ -> {
-                    itemService.delete(selected.id());
-                    refresh();
-                });
+    @Override
+    protected void createItem(ItemDTO item) {
+        itemService.create(item);
     }
 
     @Override
-    public void refresh() {
-        items.clear();
-        items.addAll(itemService.findAll());
-
-        refreshCombo(typeFilter, ALL_TYPES, items.stream().map(ItemDTO::type).distinct().sorted().toList());
-        refreshCombo(researchFilter, ALL_RESEARCHES, items.stream().map(ItemDTO::researchName).filter(s -> s != null && !s.isEmpty()).distinct().sorted().toList());
-        refreshCombo(materialFilter, ALL_MATERIALS, items.stream().filter(i -> i.materialNames() != null).flatMap(i -> i.materialNames().stream()).distinct().sorted().toList());
-        refreshCombo(resourceFilter, ALL_RESOURCES, items.stream().filter(i -> i.resourceTypeNames() != null).flatMap(i -> i.resourceTypeNames().stream()).distinct().sorted().toList());
+    protected void updateItem(ItemDTO item) {
+        itemService.update(item);
     }
 
-    private void refreshCombo(ComboBox<String> combo, String allLabel, java.util.List<String> values) {
-        var current = combo.getValue();
-        combo.getItems().clear();
-        combo.getItems().add(allLabel);
-        combo.getItems().addAll(values);
-        combo.setValue(combo.getItems().contains(current) ? current : allLabel);
+    @Override
+    protected void deleteItem(ItemDTO item) {
+        itemService.delete(item.id());
     }
 }

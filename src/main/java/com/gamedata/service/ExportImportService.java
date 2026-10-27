@@ -8,6 +8,7 @@ import com.opencsv.CSVWriter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileWriter;
 import java.io.IOException;
@@ -48,6 +49,11 @@ public class ExportImportService {
         log.info("Export completed successfully");
     }
 
+    /**
+     * Imports everything in a single transaction: a failure at any step rolls the
+     * whole import back instead of leaving a partially populated database.
+     */
+    @Transactional(rollbackFor = Exception.class)
     public void importFromJson(Path filePath) throws IOException {
         log.info("Importing data from JSON: {}", filePath);
         var importData = createMapper().readValue(filePath.toFile(), ExportData.class);

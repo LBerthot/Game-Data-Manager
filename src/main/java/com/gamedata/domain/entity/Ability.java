@@ -13,6 +13,12 @@ import lombok.*;
 @EqualsAndHashCode(of = "id")
 @ToString(of = {"name", "unlockLevel"})
 public class Ability {
+
+    public static final int MAX_PER_SKILL = 10;
+    public static final int MIN_UNLOCK_LEVEL = 10;
+    public static final int MAX_UNLOCK_LEVEL = 100;
+    public static final int UNLOCK_LEVEL_STEP = 10;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

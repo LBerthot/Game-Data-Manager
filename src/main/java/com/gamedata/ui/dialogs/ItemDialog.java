@@ -3,7 +3,7 @@ package com.gamedata.ui.dialogs;
 import com.gamedata.config.SpringContext;
 import com.gamedata.domain.dto.*;
 import com.gamedata.service.ItemService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -12,16 +12,13 @@ import javafx.util.StringConverter;
 
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class ItemDialog extends Dialog<ItemDTO> {
-    private final ItemService itemService;
     private final TextField codeField;
     private final TextField nameField;
     private final ComboBox<String> typeCombo;
-    private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private final CodeUniquenessChecker codeChecker;
     
     private static final List<String> ITEM_TYPES = List.of("Item", "Prefab", "Fonctionality", "Other");
     private final Spinner<Integer> tierSpinner;
@@ -33,7 +30,7 @@ public class ItemDialog extends Dialog<ItemDTO> {
 
     public ItemDialog(ItemDTO existing, List<MaterialDTO> materials, List<ResourceTypeDTO> resourceTypes, List<ResearchDTO> researches) {
         this.existingId = existing != null ? existing.id() : null;
-        this.itemService = SpringContext.getBean(ItemService.class);
+        ItemService itemService = SpringContext.getBean(ItemService.class);
 
         setTitle(existing == null ? "Add Item" : "Edit Item");
         setHeaderText(existing == null ? "Create a new item" : "Edit: ".concat(existing.name()));
@@ -51,7 +48,7 @@ public class ItemDialog extends Dialog<ItemDTO> {
         codeField.setPromptText("Code (e.g. IRON_SWORD)");
         codeField.setPrefWidth(200);
 
-        codeErrorLabel = new Label();
+        Label codeErrorLabel = new Label();
         codeErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11px;");
         codeErrorLabel.setMinHeight(18);
 
@@ -100,19 +97,9 @@ public class ItemDialog extends Dialog<ItemDTO> {
 
         Button selectAllMaterials = new Button("All");
         Button selectNoneMaterials = new Button("None");
-        selectAllMaterials.setOnAction(_ -> materialsListView.getSelectionModel().selectAll());
-        selectNoneMaterials.setOnAction(_ -> {
-            materialsListView.getSelectionModel().clearSelection();
-            validateForm(null);
-        });
 
         Button selectAllRT = new Button("All");
         Button selectNoneRT = new Button("None");
-        selectAllRT.setOnAction(_ -> resourceTypesListView.getSelectionModel().selectAll());
-        selectNoneRT.setOnAction(_ -> {
-            resourceTypesListView.getSelectionModel().clearSelection();
-            validateForm(null);
-        });
 
         javafx.scene.layout.HBox materialsButtons = new javafx.scene.layout.HBox(5, selectAllMaterials, selectNoneMaterials);
         javafx.scene.layout.HBox rtButtons = new javafx.scene.layout.HBox(5, selectAllRT, selectNoneRT);
@@ -189,9 +176,10 @@ public class ItemDialog extends Dialog<ItemDTO> {
 
         Button saveButton = (Button) getDialogPane().lookupButton(saveButtonType);
 
+        codeChecker = new CodeUniquenessChecker(itemService::existsByCode, existingId, codeErrorLabel, () -> validateForm(saveButton));
         codeField.textProperty().addListener((_, _, newVal) -> {
             validateForm(saveButton);
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> validateForm(saveButton));
         typeCombo.valueProperty().addListener((_, _, _) -> validateForm(saveButton));
@@ -248,31 +236,8 @@ public class ItemDialog extends Dialog<ItemDTO> {
         String type = typeCombo.getValue() != null ? typeCombo.getValue() : typeCombo.getEditor().getText();
         boolean typeValid = type != null && !type.trim().isEmpty();
         boolean hasSelection = !materialsListView.getSelectionModel().getSelectedItems().isEmpty() || !resourceTypesListView.getSelectionModel().getSelectedItems().isEmpty();
-        boolean codeUnique = !codeExists.get();
+        boolean codeUnique = !codeChecker.isTaken();
         
         saveButton.setDisable(!(codeValid && nameValid && typeValid && hasSelection && codeUnique));
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().isEmpty()) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> validateForm(saveButton));
-            return;
-        }
-        String trimmedCode = code.trim();
-        // Check uniqueness in background thread
-        new Thread(() -> {
-            boolean exists = itemService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                validateForm(saveButton);
-            });
-        }).start();
     }
 }

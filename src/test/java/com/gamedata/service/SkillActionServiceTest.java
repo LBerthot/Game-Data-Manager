@@ -8,7 +8,6 @@ import com.gamedata.domain.entity.SkillAction;
 import com.gamedata.persistence.repository.CharacteristicRepository;
 import com.gamedata.persistence.repository.SkillActionRepository;
 import com.gamedata.persistence.repository.SkillRepository;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,9 +33,6 @@ class SkillActionServiceTest {
     @Mock
     private CharacteristicRepository characteristicRepository;
 
-    @Mock
-    private EntityManager entityManager;
-
     private SkillActionService skillActionService;
 
     private Skill testSkill;
@@ -44,7 +40,7 @@ class SkillActionServiceTest {
 
     @BeforeEach
     void setUp() {
-        skillActionService = new SkillActionService(skillActionRepository, skillRepository, characteristicRepository, entityManager);
+        skillActionService = new SkillActionService(skillActionRepository, skillRepository, characteristicRepository);
         testSkill = Skill.builder().id(1L).name("Combat").build();
         testCharacteristic = Characteristic.builder().id(10L).code("FOR").name("Force").build();
     }
@@ -66,24 +62,22 @@ class SkillActionServiceTest {
         assertThat(result.id()).isEqualTo(1L);
         assertThat(result.name()).isEqualTo("Slash");
         assertThat(result.baseXp()).isEqualTo(15.0);
-        verify(skillActionRepository, times(2)).save(any(SkillAction.class));
+        verify(skillActionRepository).save(any(SkillAction.class));
     }
 
     @Test
     void create_withNullBaseXp_shouldUseDefault() {
         var dto = SkillActionDTO.builder().code("SLASH").skillId(1L).name("Slash").baseXp(null).tierModifier(null)
                 .usageFrequency(null).distributions(List.of()).build();
-        var saved = SkillAction.builder().id(1L).skill(testSkill).name("Slash").baseXp(10.0).tierModifier(2.0)
-                .usageFrequency(3).build();
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(skillActionRepository.save(any(SkillAction.class))).thenReturn(saved);
+        when(skillActionRepository.save(any(SkillAction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var result = skillActionService.create(dto);
 
-        assertThat(result.baseXp()).isEqualTo(10.0);
-        assertThat(result.tierModifier()).isEqualTo(2.0);
-        assertThat(result.usageFrequency()).isEqualTo(3);
+        assertThat(result.baseXp()).isEqualTo(SkillAction.DEFAULT_BASE_XP);
+        assertThat(result.tierModifier()).isEqualTo(SkillAction.DEFAULT_TIER_MODIFIER);
+        assertThat(result.usageFrequency()).isEqualTo(SkillAction.DEFAULT_USAGE_FREQUENCY);
     }
 
     @Test
@@ -161,10 +155,8 @@ class SkillActionServiceTest {
         var distDto = new ActionCharacteristicDistributionDTO(null, 999L, "XXX", 100.0);
         var dto = SkillActionDTO.builder().code("SLASH").skillId(1L).name("Slash")
                 .distributions(List.of(distDto)).build();
-        var saved = SkillAction.builder().id(1L).skill(testSkill).name("Slash").build();
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(skillActionRepository.save(any(SkillAction.class))).thenReturn(saved);
         when(characteristicRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> skillActionService.create(dto))

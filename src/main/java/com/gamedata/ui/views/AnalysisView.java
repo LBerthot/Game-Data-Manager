@@ -3,19 +3,29 @@ package com.gamedata.ui.views;
 import com.gamedata.config.SpringContext;
 import com.gamedata.service.BalancingService;
 import com.gamedata.service.BalancingService.*;
+import com.gamedata.ui.components.ChartFactory;
+import com.gamedata.ui.components.IssueTypeColors;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.chart.*;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.PieChart;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.text.Text;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @Slf4j
 public class AnalysisView extends VBox implements RefreshableView {
+
+    private static final String[] WEIGHT_BUCKETS = {"0", "1-10", "11-25", "26-50", "50+"};
+    private static final int LEVEL_BUCKET_SIZE = 10;
+    private static final int MAX_ABILITY_LEVEL = 91;
+
     private final BalancingService balancingService;
     private final VBox statsContainer;
     private final VBox issuesContainer;
@@ -127,54 +137,66 @@ public class AnalysisView extends VBox implements RefreshableView {
         chartsContainer.getChildren().clear();
 
         try {
-            PieChart tierChart = createTierDistributionChart();
+            PieChart tierChart = ChartFactory.tierPieChart(
+                    "Research Distribution by Tier",
+                    balancingService.getResearchCountByTier());
             tierChart.setPrefSize(350, 250);
-            addChartInteractivity(tierChart);
 
-            BarChart<String, Number> typeChart = createItemTypeChart();
+            BarChart<String, Number> typeChart = ChartFactory.barChart(
+                    "Items by Type", "Item Type", "Count", "Items",
+                    balancingService.getItemCountByType());
             typeChart.setPrefSize(400, 250);
-            addBarChartInteractivity(typeChart);
-            
-            BarChart<String, Number> weightChart = createWeightDistributionChart();
+
+            BarChart<String, Number> weightChart = ChartFactory.barChart(
+                    "Research Weight Distribution", "Weight Range", "Count", "Researches",
+                    orderedWeightDistribution());
             weightChart.setPrefSize(400, 250);
-            addBarChartInteractivity(weightChart);
-            
-            PieChart itemTierChart = createItemTierDistributionChart();
+
+            PieChart itemTierChart = ChartFactory.tierPieChart(
+                    "Item Distribution by Tier",
+                    balancingService.getItemCountByTier());
             itemTierChart.setPrefSize(350, 250);
-            addChartInteractivity(itemTierChart);
 
-            BarChart<String, Number> materialUsageChart = createMaterialUsageChart();
+            BarChart<String, Number> materialUsageChart = ChartFactory.barChart(
+                    "Material Usage in Items", "Material", "Items Using", "Usage",
+                    balancingService.getMaterialUsageCount());
             materialUsageChart.setPrefSize(400, 250);
-            addBarChartInteractivity(materialUsageChart);
 
-            BarChart<String, Number> charCoverageChart = createCharacteristicCoverageChart();
+            BarChart<String, Number> charCoverageChart = ChartFactory.barChart(
+                    "Characteristic Coverage", "Characteristic", "Skills", "Skills per Characteristic",
+                    balancingService.getSkillCountPerCharacteristic());
             charCoverageChart.setPrefSize(400, 250);
-            addBarChartInteractivity(charCoverageChart);
 
-            BarChart<String, Number> abilityChart = createAbilityCompletenessChart();
+            BarChart<String, Number> abilityChart = ChartFactory.barChart(
+                    "Ability Completeness per Skill", "Skill", "Completeness (%)", "% Abilities",
+                    balancingService.getAbilityCompletenessPerSkill());
             abilityChart.setPrefSize(500, 300);
             abilityChart.getXAxis().setTickLabelRotation(45);
-            addBarChartInteractivity(abilityChart);
 
-            BarChart<String, Number> actionCountChart = createActionCountPerSkillChart();
+            BarChart<String, Number> actionCountChart = ChartFactory.barChart(
+                    "Actions per Skill", "Skill", "Actions", "Actions",
+                    balancingService.getActionCountPerSkill());
             actionCountChart.setPrefSize(400, 250);
-            addBarChartInteractivity(actionCountChart);
 
-            BarChart<String, Number> avgXpChart = createAvgSkillXpPerSkillChart();
+            BarChart<String, Number> avgXpChart = ChartFactory.barChart(
+                    "Avg XP per Skill (70% ratio)", "Skill", "Avg Skill XP (70%)", "Avg Skill XP",
+                    balancingService.getAvgSkillXpPerSkill());
             avgXpChart.setPrefSize(400, 250);
-            addBarChartInteractivity(avgXpChart);
 
-            BarChart<String, Number> actionCountCharChart = createActionCountPerCharacteristicChart();
+            BarChart<String, Number> actionCountCharChart = ChartFactory.barChart(
+                    "Actions per Characteristic", "Characteristic", "Actions", "Actions",
+                    balancingService.getActionCountPerCharacteristic());
             actionCountCharChart.setPrefSize(400, 250);
-            addBarChartInteractivity(actionCountCharChart);
 
-            BarChart<String, Number> avgCharXpChart = createAvgCharacteristicXpChart();
+            BarChart<String, Number> avgCharXpChart = ChartFactory.barChart(
+                    "Average Characteristic XP (30% of base)", "Characteristic", "Avg Char XP (30%)", "Avg Char XP",
+                    balancingService.getAvgCharacteristicXpPerCharacteristic());
             avgCharXpChart.setPrefSize(400, 250);
-            addBarChartInteractivity(avgCharXpChart);
 
-            BarChart<String, Number> abilityLevelChart = createAbilityLevelDistributionChart();
+            BarChart<String, Number> abilityLevelChart = ChartFactory.barChart(
+                    "Ability Unlock Level Distribution", "Level Range", "Abilities", "Abilities",
+                    abilityLevelRanges());
             abilityLevelChart.setPrefSize(400, 250);
-            addBarChartInteractivity(abilityLevelChart);
 
             chartsContainer.getChildren().addAll(
                     tierChart, typeChart, weightChart, itemTierChart,
@@ -185,249 +207,26 @@ public class AnalysisView extends VBox implements RefreshableView {
             chartsContainer.getChildren().add(new Label("Unable to load charts: ".concat(e.getMessage())));
         }
     }
-    
-    private void addChartInteractivity(PieChart chart) {
-        for (PieChart.Data data : chart.getData()) {
-            Tooltip tooltip = new Tooltip(data.getName().concat(": ").concat (String.valueOf(data.getPieValue())));
-            Tooltip.install(data.getNode(), tooltip);
-            data.getNode().setOnMouseEntered(_ -> data.getNode().setStyle("-fx-opacity: 0.8;"));
-            data.getNode().setOnMouseExited(_ -> data.getNode().setStyle("-fx-opacity: 1.0;"));
-        }
-    }
-    
-    private void addBarChartInteractivity(BarChart<String, Number> chart) {
-        for (XYChart.Series<String, Number> series : chart.getData()) {
-            for (XYChart.Data<String, Number> data : series.getData()) {
-                Tooltip tooltip = new Tooltip(data.getXValue().concat(": ").concat(String.valueOf(data.getYValue())));
-                Tooltip.install(data.getNode(), tooltip);
-                data.getNode().setOnMouseEntered(_ -> data.getNode().setStyle("-fx-opacity: 0.8;"));
-                data.getNode().setOnMouseExited(_ -> data.getNode().setStyle("-fx-opacity: 1.0;"));
-            }
-        }
-    }
 
-    private PieChart createTierDistributionChart() {
-        PieChart chart = new PieChart();
-        chart.setTitle("Research Distribution by Tier");
-
-        Map<Integer, Long> tierCounts = balancingService.getResearchCountByTier();
-        for (int tier = 1; tier <= 6; tier++) {
-            long count = tierCounts.getOrDefault(tier, 0L);
-            if (count > 0) {
-                chart.getData().add(new PieChart.Data("Tier ".concat(String.valueOf(tier)).concat(" (").concat(String.valueOf(count)).concat(")"), count));
-            }
-        }
-
-        chart.setLegendVisible(true);
-        return chart;
-    }
-
-    private BarChart<String, Number> createItemTypeChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Item Type");
-
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Count");
-
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Items by Type");
-
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Items");
-
-        Map<String, Long> typeCounts = balancingService.getItemCountByType();
-        typeCounts.forEach((type, count) -> 
-                series.getData().add(new XYChart.Data<>(type, count)));
-
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-    
-    private BarChart<String, Number> createWeightDistributionChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Weight Range");
-
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Count");
-
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Research Weight Distribution");
-
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Researches");
-
+    private Map<String, Long> orderedWeightDistribution() {
         Map<String, Long> weightDist = balancingService.getWeightDistribution();
-        String[] order = {"0", "1-10", "11-25", "26-50", "50+"};
-        for (String range : order) {
-            long count = weightDist.getOrDefault(range, 0L);
-            series.getData().add(new XYChart.Data<>(range, count));
+        Map<String, Long> ordered = new LinkedHashMap<>();
+        for (String range : WEIGHT_BUCKETS) {
+            ordered.put(range, weightDist.getOrDefault(range, 0L));
         }
-
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-    
-    private PieChart createItemTierDistributionChart() {
-        PieChart chart = new PieChart();
-        chart.setTitle("Item Distribution by Tier");
-
-        Map<Integer, Long> tierCounts = balancingService.getItemCountByTier();
-        for (int tier = 1; tier <= 6; tier++) {
-            long count = tierCounts.getOrDefault(tier, 0L);
-            if (count > 0) {
-                chart.getData().add(new PieChart.Data("Tier ".concat(String.valueOf(tier)).concat(" (").concat(String.valueOf(count)).concat(")"), count));
-            }
-        }
-
-        chart.setLegendVisible(true);
-        return chart;
+        return ordered;
     }
 
-    private BarChart<String, Number> createCharacteristicCoverageChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Characteristic");
-
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Skills");
-
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Characteristic Coverage");
-
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Skills per Characteristic");
-
-        Map<String, Long> charCounts = balancingService.getSkillCountPerCharacteristic();
-        charCounts.forEach((code, count) ->
-                series.getData().add(new XYChart.Data<>(code, count)));
-
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createAbilityCompletenessChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Skill");
-
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Completeness (%)");
-
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Ability Completeness per Skill");
-
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("% Abilities");
-
-        Map<String, Double> completeness = balancingService.getAbilityCompletenessPerSkill();
-        completeness.forEach((skill, pct) ->
-                series.getData().add(new XYChart.Data<>(skill, pct)));
-
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createActionCountPerSkillChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Skill");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Actions");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Actions per Skill");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Actions");
-        balancingService.getActionCountPerSkill().forEach((skill, count) ->
-                series.getData().add(new XYChart.Data<>(skill, count)));
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createAvgSkillXpPerSkillChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Skill");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Avg Skill XP (70%)");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Avg XP per Skill (70% ratio)");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Avg Skill XP");
-        balancingService.getAvgSkillXpPerSkill().forEach((skill, avg) ->
-                series.getData().add(new XYChart.Data<>(skill, avg)));
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createActionCountPerCharacteristicChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Characteristic");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Actions");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Actions per Characteristic");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Actions");
-        balancingService.getActionCountPerCharacteristic().forEach((code, count) ->
-                series.getData().add(new XYChart.Data<>(code, count)));
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createAvgCharacteristicXpChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Characteristic");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Avg Char XP (30%)");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Average Characteristic XP (30% of base)");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Avg Char XP");
-        balancingService.getAvgCharacteristicXpPerCharacteristic().forEach((code, avg) ->
-                series.getData().add(new XYChart.Data<>(code, avg)));
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createMaterialUsageChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Material");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Items Using");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Material Usage in Items");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Usage");
-        balancingService.getMaterialUsageCount().forEach((mat, count) ->
-                series.getData().add(new XYChart.Data<>(mat, count)));
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
-    }
-
-    private BarChart<String, Number> createAbilityLevelDistributionChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        xAxis.setLabel("Level Range");
-        NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Abilities");
-        BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
-        chart.setTitle("Ability Unlock Level Distribution");
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Abilities");
+    private Map<String, Long> abilityLevelRanges() {
         var levelCounts = balancingService.getAbilityCountPerUnlockLevel();
-        for (int start = 1; start <= 91; start += 10) {
+        Map<String, Long> ranges = new LinkedHashMap<>();
+        for (int start = 1; start <= MAX_ABILITY_LEVEL; start += LEVEL_BUCKET_SIZE) {
             long count = levelCounts.getOrDefault(start, 0L);
             if (count > 0) {
-                series.getData().add(new XYChart.Data<>("%d-%d".formatted(start, start + 9), count));
+                ranges.put("%d-%d".formatted(start, start + LEVEL_BUCKET_SIZE - 1), count);
             }
         }
-        chart.getData().add(series);
-        chart.setLegendVisible(false);
-        return chart;
+        return ranges;
     }
 
     private void refreshIssues() {
@@ -447,19 +246,9 @@ public class AnalysisView extends VBox implements RefreshableView {
             }
 
             TableView<BalanceIssue> issueTable = new TableView<>();
-
-            TableColumn<BalanceIssue, String> typeCol = getBalanceIssueStringTableColumn();
-
-            TableColumn<BalanceIssue, String> messageCol = getIssueStringTableColumn();
-
-            TableColumn<BalanceIssue, String> entityCol = new TableColumn<>("Entity");
-            entityCol.setCellValueFactory(cellData -> 
-                    new javafx.beans.property.SimpleStringProperty(cellData.getValue().entityType()));
-            entityCol.setPrefWidth(120);
-
-            issueTable.getColumns().add(typeCol);
-            issueTable.getColumns().add(messageCol);
-            issueTable.getColumns().add(entityCol);
+            issueTable.getColumns().add(typeColumn());
+            issueTable.getColumns().add(descriptionColumn());
+            issueTable.getColumns().add(entityColumn());
             issueTable.getItems().addAll(issues);
             issueTable.setPrefHeight(300);
 
@@ -473,40 +262,11 @@ public class AnalysisView extends VBox implements RefreshableView {
         }
     }
 
-    private static TableColumn<BalanceIssue, String> getIssueStringTableColumn() {
-        TableColumn<BalanceIssue, String> messageCol = new TableColumn<>("Description");
-        messageCol.setCellValueFactory(cellData ->
-                new javafx.beans.property.SimpleStringProperty(cellData.getValue().message()));
-        messageCol.setPrefWidth(475);
-        messageCol.setCellFactory(_ -> {
-            TableCell<BalanceIssue, String> cell = new TableCell<>() {
-                private final Text text = new Text();
-                {
-                    text.wrappingWidthProperty().bind(messageCol.widthProperty().subtract(10));
-                    setGraphic(text);
-                }
-                @Override
-                protected void updateItem(String item, boolean empty) {
-                    super.updateItem(item, empty);
-                    if (empty || item == null) {
-                        text.setText(null);
-                    } else {
-                        text.setText(item);
-                    }
-                }
-            };
-            cell.setPrefHeight(Control.USE_COMPUTED_SIZE);
-            return cell;
-        });
-        return messageCol;
-    }
-
-    private TableColumn<BalanceIssue, String> getBalanceIssueStringTableColumn() {
-        TableColumn<BalanceIssue, String> typeCol = new TableColumn<>("Type");
-        typeCol.setCellValueFactory(cellData ->
-                new javafx.beans.property.SimpleStringProperty(cellData.getValue().type().name()));
-        typeCol.setPrefWidth(300);
-        typeCol.setCellFactory(_ -> new TableCell<>() {
+    private TableColumn<BalanceIssue, String> typeColumn() {
+        TableColumn<BalanceIssue, String> col = new TableColumn<>("Type");
+        col.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().type().name()));
+        col.setPrefWidth(300);
+        col.setCellFactory(_ -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -515,39 +275,40 @@ public class AnalysisView extends VBox implements RefreshableView {
                     setStyle("");
                 } else {
                     setText(item.replace("_", " "));
-                    String color = switch (item) {
-                        case "ISOLATED_RESEARCH", "RESEARCH_NO_SKILL" -> "#fdcb6e";
-                        case "ORPHAN_ITEM", "ITEM_NO_MATERIALS" -> "#74b9ff";
-                        case "TIER_GAP", "TIER_PREREQUISITE_VIOLATION" -> "#e74c3c";
-                        case "OVERPOWERED", "HIGH_WEIGHT" -> "#e67e22";
-                        case "ITEM_TIER_GAP" -> "#9b59b6";
-                        case "SKILL_NO_CHARACTERISTICS", "SKILL_NO_CATEGORY",
-                             "SKILL_NO_ABILITIES", "SKILL_NO_ACTIONS",
-                             "SKILL_CHARACTERISTICS_WEIGHT_INVALID",
-                             "SKILL_TOO_MANY_CHARACTERISTICS",
-                             "SKILL_INCOMPLETE_ABILITIES", "SKILL_ABILITY_LEVEL_GAP",
-                             "SKILL_TOO_FEW_ACTIONS",
-                             "SKILL_XP_PROGRESSION_FAST", "SKILL_XP_PROGRESSION_SLOW" -> "#00cec9";
-                        case "UNUSED_CHARACTERISTIC", "CHARACTERISTIC_OVERUSED",
-                             "CHARACTERISTIC_UNDERUSED",
-                             "CHARACTERISTIC_NO_ABILITIES", "CHARACTERISTIC_ABILITY_OVERLOADED",
-                             "CHARACTERISTIC_ABILITY_UNDERLOADED",
-                             "CHARACTERISTIC_NO_ACTIONS", "CHARACTERISTIC_ACTION_OVERLOADED",
-                             "CHARACTERISTIC_ACTION_UNDERLOADED",
-                             "CHARACTERISTIC_TOO_FEW_ACTIONS",
-                             "CHARACTERISTIC_XP_PROGRESSION_FAST",
-                             "CHARACTERISTIC_XP_PROGRESSION_SLOW" -> "#6c5ce7";
-                        case "ACTION_NO_DISTRIBUTION", "ACTION_DISTRIBUTION_INVALID",
-                             "ACTION_NO_XP", "ACTION_DISTRIBUTION_UNLINKED_CHAR",
-                             "SKILL_XP_IMBALANCE", "ACTION_XP_TOO_HIGH_FOR_FREQUENCY",
-                             "ACTION_XP_RATE_TOO_HIGH", "ACTION_XP_RATE_TOO_LOW" -> "#fd79a8";
-                        case "CATEGORY_EMPTY", "CATEGORY_IMBALANCED" -> "#ffeaa7";
-                        default -> "#ffffff";
-                    };
+                    String color = IssueTypeColors.of(BalanceIssueType.valueOf(item));
                     setStyle("-fx-text-fill: ".concat(color).concat("; -fx-font-weight: bold;"));
                 }
             }
         });
-        return typeCol;
+        return col;
+    }
+
+    private TableColumn<BalanceIssue, String> descriptionColumn() {
+        TableColumn<BalanceIssue, String> col = new TableColumn<>("Description");
+        col.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().message()));
+        col.setPrefWidth(475);
+        col.setCellFactory(_ -> {
+            TableCell<BalanceIssue, String> cell = new TableCell<>() {
+                private final Text text = new Text(); {
+                    text.wrappingWidthProperty().bind(col.widthProperty().subtract(10));
+                    setGraphic(text);
+                }
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    text.setText(empty || item == null ? null : item);
+                }
+            };
+            cell.setPrefHeight(Control.USE_COMPUTED_SIZE);
+            return cell;
+        });
+        return col;
+    }
+
+    private TableColumn<BalanceIssue, String> entityColumn() {
+        TableColumn<BalanceIssue, String> col = new TableColumn<>("Entity");
+        col.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().entityType()));
+        col.setPrefWidth(120);
+        return col;
     }
 }

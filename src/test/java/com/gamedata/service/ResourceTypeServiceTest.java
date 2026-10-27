@@ -85,7 +85,7 @@ class ResourceTypeServiceTest {
                 .decayRate(0.01)
                 .build();
 
-        when(resourceTypeRepository.findById(1L)).thenReturn(Optional.of(existingResourceType));
+        when(resourceTypeRepository.findByIdWithMaterials(1L)).thenReturn(Optional.of(existingResourceType));
         when(resourceTypeRepository.save(any(ResourceType.class))).thenReturn(existingResourceType);
 
         var result = resourceTypeService.update(inputDto);
@@ -99,7 +99,7 @@ class ResourceTypeServiceTest {
     void update_withNonExistentId_shouldThrowException() {
         var inputDto = new ResourceTypeDTO(999L, "METAL", "Metal", "Desc", 100.0, 50.0, 0.1, 0.01, 0);
 
-        when(resourceTypeRepository.findById(999L)).thenReturn(Optional.empty());
+        when(resourceTypeRepository.findByIdWithMaterials(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> resourceTypeService.update(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -107,9 +107,16 @@ class ResourceTypeServiceTest {
     }
 
     @Test
-    void delete_shouldCallRepository() {
+    void delete_shouldDetachMaterialsAndDelete() {
+        var resourceType = ResourceType.builder().id(1L).name("Metal").build();
+        var material = Material.builder().id(1L).name("Iron").build();
+        resourceType.addMaterial(material);
+        when(resourceTypeRepository.findByIdWithMaterials(1L)).thenReturn(Optional.of(resourceType));
+
         resourceTypeService.delete(1L);
-        verify(resourceTypeRepository).deleteById(1L);
+
+        assertThat(material.getResourceType()).isNull();
+        verify(resourceTypeRepository).delete(resourceType);
     }
 
     @Test
@@ -120,7 +127,7 @@ class ResourceTypeServiceTest {
                 .description("A metal")
                 .build();
 
-        when(resourceTypeRepository.findById(1L)).thenReturn(Optional.of(resourceType));
+        when(resourceTypeRepository.findByIdWithMaterials(1L)).thenReturn(Optional.of(resourceType));
 
         var result = resourceTypeService.findById(1L);
 
@@ -130,7 +137,7 @@ class ResourceTypeServiceTest {
 
     @Test
     void findById_withNonExistentId_shouldReturnEmpty() {
-        when(resourceTypeRepository.findById(999L)).thenReturn(Optional.empty());
+        when(resourceTypeRepository.findByIdWithMaterials(999L)).thenReturn(Optional.empty());
 
         var result = resourceTypeService.findById(999L);
 

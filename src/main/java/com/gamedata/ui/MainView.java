@@ -1,5 +1,6 @@
 package com.gamedata.ui;
 
+import com.gamedata.ui.components.ExportImportBar;
 import com.gamedata.ui.views.*;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -10,46 +11,29 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.layout.*;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
 public class MainView extends BorderPane {
 
     private final StackPane contentArea;
+    private final Map<String, Node> views = new HashMap<>();
+    private Node currentView;
     private Button activeButton;
-
-    private final DashboardView dashboardView;
-    private final ResearchView researchView;
-    private final ItemView itemView;
-    private final MaterialView materialView;
-    private final ResourceTypeView resourceTypeView;
-    private final SkillView skillView;
-    private final CharacteristicView characteristicView;
-    private final AbilityView abilityView;
-    private final ActionView actionView;
-    private final TechTreeView techTreeView;
-    private final AnalysisView analysisView;
 
     public MainView() {
         getStyleClass().add("main-container");
-
-        dashboardView = new DashboardView();
-        researchView = new ResearchView();
-        itemView = new ItemView();
-        materialView = new MaterialView();
-        resourceTypeView = new ResourceTypeView();
-        skillView = new SkillView();
-        characteristicView = new CharacteristicView();
-        abilityView = new AbilityView();
-        actionView = new ActionView();
-        techTreeView = new TechTreeView();
-        analysisView = new AnalysisView();
 
         VBox sidebar = createSidebar();
         contentArea = new StackPane();
         contentArea.getStyleClass().add("content-area");
 
+        setTop(new ExportImportBar(this::refreshCurrentView));
         setLeft(sidebar);
         setCenter(contentArea);
 
-        showView(dashboardView);
+        showView("dashboard", DashboardView::new);
     }
 
     private VBox createSidebar() {
@@ -59,7 +43,7 @@ public class MainView extends BorderPane {
         Label title = new Label("Game Data");
         title.getStyleClass().add("sidebar-title");
 
-        Button dashboardBtn = createNavButton("Dashboard", dashboardView);
+        Button dashboardBtn = createNavButton("Dashboard", "dashboard", DashboardView::new);
         dashboardBtn.getStyleClass().add("active");
         activeButton = dashboardBtn;
 
@@ -70,14 +54,14 @@ public class MainView extends BorderPane {
         dataLabel.getStyleClass().add("label-subtitle");
         dataLabel.setPadding(new Insets(10, 10, 5, 10));
 
-        Button researchBtn = createNavButton("Researches", researchView);
-        Button itemBtn = createNavButton("Items", itemView);
-        Button materialBtn = createNavButton("Materials", materialView);
-        Button resourceTypeBtn = createNavButton("Resource Types", resourceTypeView);
-        Button skillBtn = createNavButton("Skills", skillView);
-        Button characteristicBtn = createNavButton("Characteristics", characteristicView);
-        Button abilityBtn = createNavButton("Abilities", abilityView);
-        Button actionBtn = createNavButton("Actions", actionView);
+        Button researchBtn = createNavButton("Researches", "research", ResearchView::new);
+        Button itemBtn = createNavButton("Items", "item", ItemView::new);
+        Button materialBtn = createNavButton("Materials", "material", MaterialView::new);
+        Button resourceTypeBtn = createNavButton("Resource Types", "resourceType", ResourceTypeView::new);
+        Button skillBtn = createNavButton("Skills", "skill", SkillView::new);
+        Button characteristicBtn = createNavButton("Characteristics", "characteristic", CharacteristicView::new);
+        Button abilityBtn = createNavButton("Abilities", "ability", AbilityView::new);
+        Button actionBtn = createNavButton("Actions", "action", ActionView::new);
 
         Separator sep2 = new Separator();
         sep2.setPadding(new Insets(10, 0, 10, 0));
@@ -86,8 +70,8 @@ public class MainView extends BorderPane {
         analysisLabel.getStyleClass().add("label-subtitle");
         analysisLabel.setPadding(new Insets(10, 10, 5, 10));
 
-        Button techTreeBtn = createNavButton("Tech Tree", techTreeView);
-        Button analysisBtn = createNavButton("Balancing", analysisView);
+        Button techTreeBtn = createNavButton("Tech Tree", "techTree", TechTreeView::new);
+        Button analysisBtn = createNavButton("Balancing", "analysis", AnalysisView::new);
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -141,7 +125,7 @@ public class MainView extends BorderPane {
         return container;
     }
 
-    private Button createNavButton(String text, Node targetView) {
+    private Button createNavButton(String text, String key, Supplier<Node> viewFactory) {
         Button button = new Button(text);
         button.getStyleClass().add("sidebar-button");
         button.setMaxWidth(Double.MAX_VALUE);
@@ -152,17 +136,21 @@ public class MainView extends BorderPane {
             }
             button.getStyleClass().add("active");
             activeButton = button;
-            showView(targetView);
+            showView(key, viewFactory);
         });
 
         return button;
     }
 
-    private void showView(Node view) {
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(view);
-        
-        if (view instanceof RefreshableView refreshable) {
+    private void showView(String key, Supplier<Node> viewFactory) {
+        var view = views.computeIfAbsent(key, _ -> viewFactory.get());
+        currentView = view;
+        contentArea.getChildren().setAll(view);
+        refreshCurrentView();
+    }
+
+    private void refreshCurrentView() {
+        if (currentView instanceof RefreshableView refreshable) {
             refreshable.refresh();
         }
     }

@@ -1,12 +1,17 @@
 package com.gamedata.service;
 
+import com.gamedata.domain.DomainRules;
+import com.gamedata.domain.GameplayWeights;
 import com.gamedata.domain.dto.*;
+import com.gamedata.domain.entity.Ability;
 import com.gamedata.domain.entity.SkillCategory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -18,7 +23,37 @@ public class BalancingService {
     public static final String SKILL = "Skill";
     public static final String CHARACTERISTIC = "Characteristic";
     public static final String ACTION = "Action";
+    public static final String ITEM = "Item";
+
     private static final String NBR_CODE = "NBR";
+
+    private static final double SKILL_LVL100_XP = 290_000.0;
+    private static final double CHAR_LVL100_XP = 900_000.0;
+    private static final double SKILL_MIN_HOURS = 40.0;
+    private static final double SKILL_MAX_HOURS = 80.0;
+    private static final double CHAR_MIN_HOURS = 120.0;
+    private static final double CHAR_MAX_HOURS = 160.0;
+
+    /** Share of an action's XP going to its skill; the remainder feeds characteristics. */
+    private static final double SKILL_XP_SHARE = 0.70;
+    private static final double CHARACTERISTIC_XP_SHARE = 0.30;
+    private static final double DISTRIBUTION_TARGET = 100.0;
+    private static final double DISTRIBUTION_TOLERANCE = 0.01;
+
+    private static final double HIGH_WEIGHT_THRESHOLD = 50.0;
+    private static final int MAX_ITEM_RESEARCH_TIER_GAP = 1;
+    private static final int MAX_ABILITY_LEVEL_GAP = 20;
+    private static final int MAX_RECOMMENDED_CHARACTERISTICS = 5;
+    private static final int MIN_RECOMMENDED_ACTIONS = 3;
+    private static final int MIN_RECOMMENDED_LINKED_SKILLS = 2;
+    private static final double CHARACTERISTIC_OVERUSED_SHARE = 0.8;
+    private static final double IMBALANCE_HIGH_RATIO = 2.0;
+    private static final double IMBALANCE_LOW_RATIO = 0.5;
+    private static final double XP_RATE_HIGH_RATIO = 3.5;
+    private static final double XP_RATE_LOW_RATIO = 0.25;
+    private static final double SKILL_ACTION_RATE_MAX_RATIO = 10.0;
+    private static final int HIGH_FREQUENCY_THRESHOLD = 3;
+
     private final ResearchService researchService;
     private final ItemService itemService;
     private final SkillService skillService;
@@ -28,36 +63,30 @@ public class BalancingService {
 
     public double calculateGameplayWeight(ResearchDTO research, List<ResearchDTO> allResearches) {
         long childCount = allResearches.stream()
-                .filter(r -> r.prerequisiteIds().contains(research.id()))
+                .filter(r -> r.prerequisiteIds() != null && r.prerequisiteIds().contains(research.id()))
                 .count();
-        // Formula: items * 3 + child researches * 5 (no tier influence)
-        return research.unlockedItemCount() * 3.0 + childCount * 5.0;
-    }
-    
-    public double calculateGameplayWeight(ResearchDTO research) {
-        // Fallback without child count - uses stored value or items only
-        return research.unlockedItemCount() * 3.0;
+        return GameplayWeights.of(research.unlockedItemCount(), childCount);
     }
 
+    @Transactional(readOnly = true)
     public Map<Integer, Long> getResearchCountByTier() {
-        return researchService.findAll().stream()
-                .collect(Collectors.groupingBy(ResearchDTO::tier, Collectors.counting()));
+        return researchService.findAll().stream().collect(Collectors.groupingBy(ResearchDTO::tier, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<Integer, Long> getItemCountByTier() {
-        return itemService.findAll().stream()
-                .collect(Collectors.groupingBy(ItemDTO::tier, Collectors.counting()));
+        return itemService.findAll().stream().collect(Collectors.groupingBy(ItemDTO::tier, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getItemCountByType() {
-        return itemService.findAll().stream()
-                .collect(Collectors.groupingBy(ItemDTO::type, Collectors.counting()));
+        return itemService.findAll().stream().collect(Collectors.groupingBy(ItemDTO::type, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getWeightDistribution() {
         var allResearches = researchService.findAll();
-        return allResearches.stream()
-                .collect(Collectors.groupingBy(r -> classifyWeight(calculateGameplayWeight(r, allResearches)), Collectors.counting()));
+        return allResearches.stream().collect(Collectors.groupingBy(r -> classifyWeight(calculateGameplayWeight(r, allResearches)), Collectors.counting()));
     }
 
     private static String classifyWeight(double weight) {
@@ -68,14 +97,17 @@ public class BalancingService {
         return "50+";
     }
 
+    @Transactional(readOnly = true)
     public List<ResearchDTO> findIsolatedResearches() {
         return researchService.findIsolatedResearches();
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findOrphanItems() {
         return itemService.findItemsWithoutResearch();
     }
 
+    @Transactional(readOnly = true)
     public List<ResearchDTO> findOverpoweredResearches(double weightThreshold) {
         var allResearches = researchService.findAll();
         return allResearches.stream()
@@ -84,29 +116,29 @@ public class BalancingService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<BalanceIssue> analyzeBalance() {
         var issues = new ArrayList<BalanceIssue>();
         var allResearches = researchService.findAll();
-        var researchMap = allResearches.stream()
-                .collect(Collectors.toMap(ResearchDTO::id, r -> r));
-
-        checkIsolatedResearches(issues);
-        checkOrphanItems(issues);
-        checkTierGaps(issues);
-        checkPrerequisiteTierViolations(issues, allResearches, researchMap);
-        checkItemTierGaps(issues, researchMap);
-        checkHighWeightResearches(issues, allResearches);
+        var allItems = itemService.findAll();
         var allSkills = skillService.findAll();
         var allActions = skillActionService.findAll();
         var allCharacteristics = characteristicService.findAll();
+        var allAbilities = abilityService.findAll();
+        var researchMap = allResearches.stream().collect(Collectors.toMap(ResearchDTO::id, r -> r));
 
+        checkIsolatedResearches(issues, allResearches);
+        checkOrphanItems(issues, allItems);
+        checkTierGaps(issues, allResearches);
+        checkPrerequisiteTierViolations(issues, allResearches, researchMap);
+        checkItemTierGaps(issues, allItems, researchMap);
+        checkHighWeightResearches(issues, allResearches);
         checkSkillsWithoutCharacteristics(issues, allSkills);
         checkSkillsWithoutCategory(issues, allSkills);
         checkSkillCharacteristicsWeightInvalid(issues, allSkills);
         checkSkillTooManyCharacteristics(issues, allSkills);
         checkSkillsWithoutAbilities(issues, allSkills);
         checkSkillIncompleteAbilities(issues, allSkills);
-        var allAbilities = abilityService.findAll();
         checkSkillAbilityLevelGap(issues, allAbilities);
         checkSkillsWithoutActions(issues, allSkills, allActions);
         checkUnusedCharacteristics(issues, allSkills, allCharacteristics);
@@ -129,31 +161,40 @@ public class BalancingService {
         checkCategoryEmpty(issues, allSkills);
         checkCategoryImbalanced(issues, allSkills);
         checkResearchNoSkill(issues, allResearches);
-        checkItemNoMaterials(issues);
+        checkItemNoMaterials(issues, allItems);
 
         return issues;
     }
 
-    private void checkIsolatedResearches(List<BalanceIssue> issues) {
-        findIsolatedResearches().forEach(research ->
-                issues.add(new BalanceIssue(
+    // --- Research checks ---
+
+    private static boolean isIsolated(ResearchDTO research) {
+        var noPrerequisites = research.prerequisiteIds() == null || research.prerequisiteIds().isEmpty();
+        return noPrerequisites && research.unlockedItemCount() == 0;
+    }
+
+    private void checkIsolatedResearches(List<BalanceIssue> issues, List<ResearchDTO> allResearches) {
+        allResearches.stream()
+                .filter(BalancingService::isIsolated)
+                .forEach(research -> issues.add(new BalanceIssue(
                         BalanceIssueType.ISOLATED_RESEARCH,
                         "Research '%s' has no prerequisites and unlocks no items".formatted(research.name()),
                         research.id(), RESEARCH)));
     }
 
-    private void checkOrphanItems(List<BalanceIssue> issues) {
-        findOrphanItems().forEach(item ->
-                issues.add(new BalanceIssue(
+    private void checkOrphanItems(List<BalanceIssue> issues, List<ItemDTO> allItems) {
+        allItems.stream()
+                .filter(item -> item.researchId() == null)
+                .forEach(item -> issues.add(new BalanceIssue(
                         BalanceIssueType.ORPHAN_ITEM,
                         "Item '%s' is not linked to any research".formatted(item.name()),
-                        item.id(), "Item")));
+                        item.id(), ITEM)));
     }
 
-    private void checkTierGaps(List<BalanceIssue> issues) {
-        var researchByTier = getResearchCountByTier();
-        for (int tier = 1; tier <= 6; tier++) {
-            if (researchByTier.getOrDefault(tier, 0L) == 0) {
+    private void checkTierGaps(List<BalanceIssue> issues, List<ResearchDTO> allResearches) {
+        var tiersWithResearch = allResearches.stream().map(ResearchDTO::tier).collect(Collectors.toSet());
+        for (int tier = DomainRules.MIN_TIER; tier <= DomainRules.MAX_TIER; tier++) {
+            if (!tiersWithResearch.contains(tier)) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.TIER_GAP,
                         "No researches found for tier %d".formatted(tier),
@@ -164,6 +205,7 @@ public class BalancingService {
 
     private void checkPrerequisiteTierViolations(List<BalanceIssue> issues, List<ResearchDTO> allResearches, Map<Long, ResearchDTO> researchMap) {
         for (var research : allResearches) {
+            if (research.prerequisiteIds() == null) continue;
             for (var prereqId : research.prerequisiteIds()) {
                 var prereq = researchMap.get(prereqId);
                 if (prereq != null && prereq.tier() > research.tier()) {
@@ -176,20 +218,18 @@ public class BalancingService {
         }
     }
 
-    private void checkItemTierGaps(List<BalanceIssue> issues, Map<Long, ResearchDTO> researchMap) {
-        for (var item : itemService.findAll()) {
+    private void checkItemTierGaps(List<BalanceIssue> issues, List<ItemDTO> allItems, Map<Long, ResearchDTO> researchMap) {
+        for (var item : allItems) {
             var researchId = item.researchId();
-            if (researchId != null) {
-                var research = researchMap.get(researchId);
-                if (research != null) {
-                    var tierDiff = Math.abs(item.tier() - research.tier());
-                    if (tierDiff > 1) {
-                        issues.add(new BalanceIssue(
-                                BalanceIssueType.ITEM_TIER_GAP,
-                                "Item '%s' (T%d) has tier gap of %d with research '%s' (T%d)".formatted(item.name(), item.tier(), tierDiff, research.name(), research.tier()),
-                                item.id(), "Item"));
-                    }
-                }
+            if (researchId == null) continue;
+            var research = researchMap.get(researchId);
+            if (research == null) continue;
+            var tierDiff = Math.abs(item.tier() - research.tier());
+            if (tierDiff > MAX_ITEM_RESEARCH_TIER_GAP) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.ITEM_TIER_GAP,
+                        "Item '%s' (T%d) has tier gap of %d with research '%s' (T%d)".formatted(item.name(), item.tier(), tierDiff, research.name(), research.tier()),
+                        item.id(), ITEM));
             }
         }
     }
@@ -197,7 +237,7 @@ public class BalancingService {
     private void checkHighWeightResearches(List<BalanceIssue> issues, List<ResearchDTO> allResearches) {
         for (var research : allResearches) {
             var weight = calculateGameplayWeight(research, allResearches);
-            if (weight > 50.0) {
+            if (weight > HIGH_WEIGHT_THRESHOLD) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.HIGH_WEIGHT,
                         "Research '%s' has high gameplay weight: %.1f".formatted(research.name(), weight),
@@ -205,6 +245,17 @@ public class BalancingService {
             }
         }
     }
+
+    private void checkResearchNoSkill(List<BalanceIssue> issues, List<ResearchDTO> allResearches) {
+        allResearches.stream()
+                .filter(r -> r.skillId() == null)
+                .forEach(r -> issues.add(new BalanceIssue(
+                        BalanceIssueType.RESEARCH_NO_SKILL,
+                        "Research '%s' has no skill assigned".formatted(r.name()),
+                        r.id(), RESEARCH)));
+    }
+
+    // --- Skill checks ---
 
     private void checkSkillsWithoutCharacteristics(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
         allSkills.stream()
@@ -230,10 +281,10 @@ public class BalancingService {
             var totalWeight = skill.characteristicLinks().stream()
                     .mapToDouble(l -> l.weight() != null ? l.weight() : 0.0)
                     .sum();
-            if (Math.abs(totalWeight - 100.0) > 0.01) {
+            if (Math.abs(totalWeight - DISTRIBUTION_TARGET) > DISTRIBUTION_TOLERANCE) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.SKILL_CHARACTERISTICS_WEIGHT_INVALID,
-                        "Skill '%s' characteristic weights total %.1f%% (should be 100%%)".formatted(skill.name(), totalWeight),
+                        "Skill '%s' characteristic weights total %.1f%% (should be %.0f%%)".formatted(skill.name(), totalWeight, DISTRIBUTION_TARGET),
                         skill.id(), SKILL));
             }
         }
@@ -241,10 +292,10 @@ public class BalancingService {
 
     private void checkSkillTooManyCharacteristics(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
         allSkills.stream()
-                .filter(s -> s.characteristicLinks() != null && s.characteristicLinks().size() > 5)
+                .filter(s -> s.characteristicLinks() != null && s.characteristicLinks().size() > MAX_RECOMMENDED_CHARACTERISTICS)
                 .forEach(skill -> issues.add(new BalanceIssue(
                         BalanceIssueType.SKILL_TOO_MANY_CHARACTERISTICS,
-                        "Skill '%s' has %d linked characteristics (max recommended: 4)".formatted(skill.name(), skill.characteristicLinks().size()),
+                        "Skill '%s' has %d linked characteristics (max recommended: %d)".formatted(skill.name(), skill.characteristicLinks().size(), MAX_RECOMMENDED_CHARACTERISTICS),
                         skill.id(), SKILL)));
     }
 
@@ -259,10 +310,10 @@ public class BalancingService {
 
     private void checkSkillIncompleteAbilities(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
         allSkills.stream()
-                .filter(s -> s.abilityCount() > 0 && s.abilityCount() < 10)
+                .filter(s -> s.abilityCount() > 0 && s.abilityCount() < Ability.MAX_PER_SKILL)
                 .forEach(skill -> issues.add(new BalanceIssue(
                         BalanceIssueType.SKILL_INCOMPLETE_ABILITIES,
-                        "Skill '%s' has %d/10 abilities defined".formatted(skill.name(), skill.abilityCount()),
+                        "Skill '%s' has %d/%d abilities defined".formatted(skill.name(), skill.abilityCount(), Ability.MAX_PER_SKILL),
                         skill.id(), SKILL)));
     }
 
@@ -277,11 +328,10 @@ public class BalancingService {
                     .toList();
             for (int i = 1; i < sorted.size(); i++) {
                 var gap = sorted.get(i).unlockLevel() - sorted.get(i - 1).unlockLevel();
-                if (gap > 20) {
+                if (gap > MAX_ABILITY_LEVEL_GAP) {
                     issues.add(new BalanceIssue(
                             BalanceIssueType.SKILL_ABILITY_LEVEL_GAP,
-                            "Skill '%s' has ability level gap of %d between levels %d and %d".formatted(
-                                    sorted.get(i).skillName(), gap, sorted.get(i - 1).unlockLevel(), sorted.get(i).unlockLevel()),
+                            "Skill '%s' has ability level gap of %d between levels %d and %d".formatted(sorted.get(i).skillName(), gap, sorted.get(i - 1).unlockLevel(), sorted.get(i).unlockLevel()),
                             entry.getKey(), SKILL));
                 }
             }
@@ -289,9 +339,7 @@ public class BalancingService {
     }
 
     private void checkSkillsWithoutActions(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<SkillActionDTO> allActions) {
-        var skillIdsWithActions = allActions.stream()
-                .map(SkillActionDTO::skillId)
-                .collect(Collectors.toSet());
+        var skillIdsWithActions = allActions.stream().map(SkillActionDTO::skillId).collect(Collectors.toSet());
 
         allSkills.stream()
                 .filter(s -> !skillIdsWithActions.contains(s.id()))
@@ -301,16 +349,128 @@ public class BalancingService {
                         skill.id(), SKILL)));
     }
 
-    private Set<Long> getUsedCharacteristicIds(List<SkillDTO> allSkills) {
-        return allSkills.stream()
+    private void checkSkillTooFewActions(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<SkillActionDTO> allActions) {
+        var actionsBySkill = allActions.stream()
+                .filter(a -> a.skillId() != null)
+                .collect(Collectors.groupingBy(SkillActionDTO::skillId, Collectors.counting()));
+
+        for (var skill : allSkills) {
+            var count = actionsBySkill.getOrDefault(skill.id(), 0L);
+            if (count > 0 && count < MIN_RECOMMENDED_ACTIONS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.SKILL_TOO_FEW_ACTIONS,
+                        "Skill '%s' has only %d action(s) — at least %d recommended for balanced progression".formatted(skill.name(), count, MIN_RECOMMENDED_ACTIONS),
+                        skill.id(), SKILL));
+            }
+        }
+    }
+
+    private void checkSkillXpImbalance(List<BalanceIssue> issues, List<SkillActionDTO> allActions) {
+        var actionsBySkill = allActions.stream()
+                .filter(a -> a.baseXp() != null && a.baseXp() > 0 && a.skillId() != null && a.usageFrequency() != null && a.usageFrequency() > 0)
+                .collect(Collectors.groupingBy(SkillActionDTO::skillId));
+
+        for (var entry : actionsBySkill.entrySet()) {
+            var actions = entry.getValue();
+            var skillName = actions.getFirst().skillName();
+            var effectiveRates = actions.stream().mapToDouble(BalancingService::standaloneTotalXpRate).sorted().toArray();
+            if (effectiveRates.length >= 2) {
+                var ratio = effectiveRates[effectiveRates.length - 1] / effectiveRates[0];
+                if (ratio > SKILL_ACTION_RATE_MAX_RATIO) {
+                    issues.add(new BalanceIssue(
+                            BalanceIssueType.SKILL_XP_IMBALANCE,
+                            "Skill '%s' has effective XP rate imbalance: min=%.0f, max=%.0f (ratio: %.1fx)".formatted(skillName, effectiveRates[0], effectiveRates[effectiveRates.length - 1], ratio),
+                            entry.getKey(), SKILL));
+                }
+            }
+        }
+    }
+
+    private void checkSkillXpProgression(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<SkillActionDTO> allActions) {
+        var actionsBySkill = allActions.stream()
+                .filter(a -> a.skillId() != null && a.baseXp() != null && a.baseXp() > 0 && a.usageFrequency() != null && a.usageFrequency() > 0)
+                .collect(Collectors.groupingBy(SkillActionDTO::skillId));
+
+        for (var skill : allSkills) {
+            var actions = actionsBySkill.get(skill.id());
+            if (actions == null || actions.isEmpty()) continue;
+
+            // Weighted average: each action's standalone skill XP/h, weighted by frequency.
+            // The player can only do one action at a time, so we average instead of summing.
+            var rateFreqPairs = actions.stream().map(a -> new double[]{standaloneSkillXpRate(a), a.usageFrequency()}).toList();
+            var xpPerHour = weightedAverageXpRate(rateFreqPairs);
+            if (xpPerHour <= 0) continue;
+
+            var hoursToMax = SKILL_LVL100_XP / xpPerHour;
+
+            if (hoursToMax < SKILL_MIN_HOURS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.SKILL_XP_PROGRESSION_FAST,
+                        "Skill '%s' levels too fast: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f".formatted(skill.name(), hoursToMax, SKILL_MIN_HOURS, SKILL_MAX_HOURS, xpPerHour),
+                        skill.id(), SKILL));
+            } else if (hoursToMax > SKILL_MAX_HOURS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.SKILL_XP_PROGRESSION_SLOW,
+                        "Skill '%s' levels too slowly: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f".formatted(skill.name(), hoursToMax, SKILL_MIN_HOURS, SKILL_MAX_HOURS, xpPerHour),
+                        skill.id(), SKILL));
+            }
+        }
+    }
+
+    private void checkCategoryEmpty(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
+        var usedCategories = allSkills.stream().map(SkillDTO::category).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        for (var cat : SkillCategory.values()) {
+            if (!usedCategories.contains(cat.name())) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.CATEGORY_EMPTY,
+                        "Category '%s' has no skills assigned".formatted(cat.getDisplayName()),
+                        null, SKILL));
+            }
+        }
+    }
+
+    private void checkCategoryImbalanced(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
+        var countByCategory = allSkills.stream()
+                .filter(s -> s.category() != null)
+                .collect(Collectors.groupingBy(SkillDTO::category, Collectors.counting()));
+
+        if (countByCategory.size() < 2) return;
+        var avg = countByCategory.values().stream().mapToLong(Long::longValue).average().orElse(0);
+        if (avg == 0) return;
+
+        for (var entry : countByCategory.entrySet()) {
+            var ratio = entry.getValue() / avg;
+            if (ratio > IMBALANCE_HIGH_RATIO || ratio < IMBALANCE_LOW_RATIO) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.CATEGORY_IMBALANCED,
+                        "Category '%s' has %d skills (avg: %.1f) — significantly imbalanced".formatted(entry.getKey(), entry.getValue(), avg),
+                        null, SKILL));
+            }
+        }
+    }
+
+    // --- Characteristic checks ---
+
+    private static Map<Long, Long> countLinkedSkillsPerCharacteristic(List<SkillDTO> allSkills) {
+        var counts = new HashMap<Long, Long>();
+        allSkills.stream()
                 .filter(s -> s.characteristicLinks() != null)
                 .flatMap(s -> s.characteristicLinks().stream())
-                .map(SkillCharacteristicLinkDTO::characteristicId)
-                .collect(Collectors.toSet());
+                .forEach(l -> counts.merge(l.characteristicId(), 1L, Long::sum));
+        return counts;
+    }
+
+    private static Map<Long, Long> countDistributionsPerCharacteristic(List<SkillActionDTO> allActions) {
+        return allActions.stream()
+                .filter(a -> a.distributions() != null)
+                .flatMap(a -> a.distributions().stream())
+                .filter(d -> d.characteristicId() != null)
+                .collect(Collectors.groupingBy(ActionCharacteristicDistributionDTO::characteristicId, Collectors.counting()));
     }
 
     private void checkUnusedCharacteristics(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<CharacteristicDTO> allCharacteristics) {
-        var usedCharacteristicIds = getUsedCharacteristicIds(allSkills);
+        var usedCharacteristicIds = countLinkedSkillsPerCharacteristic(allSkills).keySet();
 
         allCharacteristics.stream()
                 .filter(c -> !NBR_CODE.equals(c.code()))
@@ -323,39 +483,31 @@ public class BalancingService {
 
     private void checkCharacteristicOverused(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<CharacteristicDTO> allCharacteristics) {
         if (allSkills.isEmpty()) return;
-        var charUsageCount = new HashMap<Long, Long>();
-        allSkills.stream()
-                .filter(s -> s.characteristicLinks() != null)
-                .flatMap(s -> s.characteristicLinks().stream())
-                .forEach(l -> charUsageCount.merge(l.characteristicId(), 1L, Long::sum));
+        var charUsageCount = countLinkedSkillsPerCharacteristic(allSkills);
 
-        var threshold = (long) Math.ceil(allSkills.size() * 0.8);
+        var threshold = (long) Math.ceil(allSkills.size() * CHARACTERISTIC_OVERUSED_SHARE);
         for (var c : allCharacteristics) {
             if (NBR_CODE.equals(c.code())) continue;
             var count = charUsageCount.getOrDefault(c.id(), 0L);
             if (count >= threshold) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_OVERUSED,
-                        "Characteristic '%s' (%s) is linked to %d/%d skills (>80%%)".formatted(c.name(), c.code(), count, allSkills.size()),
+                        "Characteristic '%s' (%s) is linked to %d/%d skills (>%.0f%%)".formatted(c.name(), c.code(), count, allSkills.size(), CHARACTERISTIC_OVERUSED_SHARE * 100),
                         c.id(), CHARACTERISTIC));
             }
         }
     }
 
     private void checkCharacteristicUnderused(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<CharacteristicDTO> allCharacteristics) {
-        var charUsageCount = new HashMap<Long, Long>();
-        allSkills.stream()
-                .filter(s -> s.characteristicLinks() != null)
-                .flatMap(s -> s.characteristicLinks().stream())
-                .forEach(l -> charUsageCount.merge(l.characteristicId(), 1L, Long::sum));
+        var charUsageCount = countLinkedSkillsPerCharacteristic(allSkills);
 
         for (var c : allCharacteristics) {
             if (NBR_CODE.equals(c.code())) continue;
             var count = charUsageCount.getOrDefault(c.id(), 0L);
-            if (count == 1) {
+            if (count > 0 && count < MIN_RECOMMENDED_LINKED_SKILLS) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_UNDERUSED,
-                        "Characteristic '%s' (%s) is linked to only %d skill(s) (recommended: >= 2)".formatted(c.name(), c.code(), count),
+                        "Characteristic '%s' (%s) is linked to only %d skill(s) (recommended: >= %d)".formatted(c.name(), c.code(), count, MIN_RECOMMENDED_LINKED_SKILLS),
                         c.id(), CHARACTERISTIC));
             }
         }
@@ -389,12 +541,12 @@ public class BalancingService {
             var c = charMap.get(entry.getKey());
             if (c == null) continue;
             var ratio = entry.getValue() / avg;
-            if (ratio > 2.0) {
+            if (ratio > IMBALANCE_HIGH_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_ABILITY_OVERLOADED,
                         "Characteristic '%s' (%s) has %d abilities (avg: %.1f) — significantly more than others".formatted(c.name(), c.code(), entry.getValue(), avg),
                         c.id(), CHARACTERISTIC));
-            } else if (ratio < 0.5) {
+            } else if (ratio < IMBALANCE_LOW_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_ABILITY_UNDERLOADED,
                         "Characteristic '%s' (%s) has %d abilities (avg: %.1f) — significantly fewer than others".formatted(c.name(), c.code(), entry.getValue(), avg),
@@ -404,12 +556,7 @@ public class BalancingService {
     }
 
     private void checkCharacteristicNoActions(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
-        var charIdsWithActions = allActions.stream()
-                .filter(a -> a.distributions() != null)
-                .flatMap(a -> a.distributions().stream())
-                .map(ActionCharacteristicDistributionDTO::characteristicId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        var charIdsWithActions = countDistributionsPerCharacteristic(allActions).keySet();
 
         allCharacteristics.stream()
                 .filter(c -> !NBR_CODE.equals(c.code()))
@@ -421,11 +568,7 @@ public class BalancingService {
     }
 
     private void checkCharacteristicActionImbalance(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
-        var countByChar = allActions.stream()
-                .filter(a -> a.distributions() != null)
-                .flatMap(a -> a.distributions().stream())
-                .filter(d -> d.characteristicId() != null)
-                .collect(Collectors.groupingBy(ActionCharacteristicDistributionDTO::characteristicId, Collectors.counting()));
+        var countByChar = countDistributionsPerCharacteristic(allActions);
 
         // Exclude NBR from imbalance check
         allCharacteristics.stream()
@@ -442,12 +585,12 @@ public class BalancingService {
             var c = charMap.get(entry.getKey());
             if (c == null) continue;
             var ratio = entry.getValue() / avg;
-            if (ratio > 2.0) {
+            if (ratio > IMBALANCE_HIGH_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_ACTION_OVERLOADED,
                         "Characteristic '%s' (%s) receives XP from %d action distributions (avg: %.1f) — significantly more than others".formatted(c.name(), c.code(), entry.getValue(), avg),
                         c.id(), CHARACTERISTIC));
-            } else if (ratio < 0.5) {
+            } else if (ratio < IMBALANCE_LOW_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.CHARACTERISTIC_ACTION_UNDERLOADED,
                         "Characteristic '%s' (%s) receives XP from %d action distributions (avg: %.1f) — significantly fewer than others".formatted(c.name(), c.code(), entry.getValue(), avg),
@@ -455,6 +598,55 @@ public class BalancingService {
             }
         }
     }
+
+    private void checkCharacteristicTooFewActions(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
+        var countByChar = countDistributionsPerCharacteristic(allActions);
+
+        var charMap = allCharacteristics.stream().collect(Collectors.toMap(CharacteristicDTO::id, c -> c));
+        for (var entry : countByChar.entrySet()) {
+            var c = charMap.get(entry.getKey());
+            if (c == null || NBR_CODE.equals(c.code())) continue;
+            if (entry.getValue() > 0 && entry.getValue() < MIN_RECOMMENDED_ACTIONS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS,
+                        "Characteristic '%s' (%s) has only %d action(s) distributing XP to it — at least %d recommended".formatted(c.name(), c.code(), entry.getValue(), MIN_RECOMMENDED_ACTIONS),
+                        c.id(), CHARACTERISTIC));
+            }
+        }
+    }
+
+    private void checkCharacteristicXpProgression(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
+        var charMap = allCharacteristics.stream().collect(Collectors.toMap(CharacteristicDTO::id, c -> c));
+
+        var charRateFreqPairs = collectCharacteristicXpRates(allActions, ActionCharacteristicDistributionDTO::characteristicId);
+
+        for (var entry : charRateFreqPairs.entrySet()) {
+            var c = charMap.get(entry.getKey());
+            if (c == null || NBR_CODE.equals(c.code())) continue;
+
+            var pairs = entry.getValue();
+            if (pairs.isEmpty()) continue;
+
+            var xpPerHour = weightedAverageXpRate(pairs);
+            if (xpPerHour <= 0) continue;
+
+            var hoursToMax = CHAR_LVL100_XP / xpPerHour;
+
+            if (hoursToMax < CHAR_MIN_HOURS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST,
+                        "Characteristic '%s' (%s) levels too fast: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f".formatted(c.name(), c.code(), hoursToMax, CHAR_MIN_HOURS, CHAR_MAX_HOURS, xpPerHour),
+                        c.id(), CHARACTERISTIC));
+            } else if (hoursToMax > CHAR_MAX_HOURS) {
+                issues.add(new BalanceIssue(
+                        BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW,
+                        "Characteristic '%s' (%s) levels too slowly: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f".formatted(c.name(), c.code(), hoursToMax, CHAR_MIN_HOURS, CHAR_MAX_HOURS, xpPerHour),
+                        c.id(), CHARACTERISTIC));
+            }
+        }
+    }
+
+    // --- Action checks ---
 
     private void checkActionDistributionTotals(List<BalanceIssue> issues, List<SkillActionDTO> allActions) {
         for (var action : allActions) {
@@ -468,10 +660,10 @@ public class BalancingService {
             var total = action.distributions().stream()
                     .mapToDouble(d -> d.percentage() != null ? d.percentage() : 0.0)
                     .sum();
-            if (Math.abs(total - 100.0) > 0.01) {
+            if (Math.abs(total - DISTRIBUTION_TARGET) > DISTRIBUTION_TOLERANCE) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.ACTION_DISTRIBUTION_INVALID,
-                        "Action '%s' (skill: %s) XP distribution totals %.1f%% (should be 100%%)".formatted(action.name(), action.skillName(), total),
+                        "Action '%s' (skill: %s) XP distribution totals %.1f%% (should be %.0f%%)".formatted(action.name(), action.skillName(), total, DISTRIBUTION_TARGET),
                         action.id(), ACTION));
             }
         }
@@ -507,44 +699,15 @@ public class BalancingService {
         }
     }
 
-    private void checkSkillXpImbalance(List<BalanceIssue> issues, List<SkillActionDTO> allActions) {
-        var actionsBySkill = allActions.stream()
-                .filter(a -> a.baseXp() != null && a.baseXp() > 0 && a.skillId() != null
-                        && a.usageFrequency() != null && a.usageFrequency() > 0)
-                .collect(Collectors.groupingBy(SkillActionDTO::skillId));
-
-        for (var entry : actionsBySkill.entrySet()) {
-            // Compare effective XP rates (XP * actions/hour for that frequency)
-            var actions = entry.getValue();
-            var skillName = actions.getFirst().skillName();
-            var effectiveRates = actions.stream()
-                    .mapToDouble(a -> avgXpAcrossTiers(a.baseXp(), a.tierModifier()) * frequencyToActionsPerHour(a.usageFrequency()))
-                    .sorted().toArray();
-            if (effectiveRates.length >= 2) {
-                var ratio = effectiveRates[effectiveRates.length - 1] / effectiveRates[0];
-                if (ratio > 10.0) {
-                    issues.add(new BalanceIssue(
-                            BalanceIssueType.SKILL_XP_IMBALANCE,
-                            "Skill '%s' has effective XP rate imbalance: min=%.0f, max=%.0f (ratio: %.1fx)"
-                                    .formatted(skillName, effectiveRates[0], effectiveRates[effectiveRates.length - 1], ratio),
-                            entry.getKey(), SKILL));
-                }
-            }
-        }
-    }
-
     private void checkActionUsageXpBalance(List<BalanceIssue> issues, List<SkillActionDTO> allActions) {
         var validActions = allActions.stream()
-                .filter(a -> a.baseXp() != null && a.baseXp() > 0
-                        && a.usageFrequency() != null && a.usageFrequency() > 0)
+                .filter(a -> a.baseXp() != null && a.baseXp() > 0 && a.usageFrequency() != null && a.usageFrequency() > 0)
                 .toList();
 
         if (validActions.size() < 2) return;
 
-        // Effective XP/hour = avgXpAcrossTiers * actionsPerHour(freq)
-        // High frequency actions are performed more often, so they contribute more XP/hour
         var effectiveRates = validActions.stream()
-                .mapToDouble(a -> avgXpAcrossTiers(a.baseXp(), a.tierModifier()) * frequencyToActionsPerHour(a.usageFrequency()))
+                .mapToDouble(BalancingService::standaloneTotalXpRate)
                 .sorted().toArray();
 
         var avgRate = Arrays.stream(effectiveRates).average().orElse(0);
@@ -552,19 +715,17 @@ public class BalancingService {
 
         for (var action : validActions) {
             var actionsPerHour = frequencyToActionsPerHour(action.usageFrequency());
-            var rate = avgXpAcrossTiers(action.baseXp(), action.tierModifier()) * actionsPerHour;
+            var rate = standaloneTotalXpRate(action);
             var deviationRatio = rate / avgRate;
-            if (deviationRatio > 3.5) {
+            if (deviationRatio > XP_RATE_HIGH_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.ACTION_XP_RATE_TOO_HIGH,
-                        "Action '%s' effective XP/h (%.0f = avg tier XP %.0f × %.0f actions/h [freq %d]) is %.1fx the average (%.0f) — too rewarding"
-                                .formatted(action.name(), rate, avgXpAcrossTiers(action.baseXp(), action.tierModifier()), actionsPerHour, action.usageFrequency(), deviationRatio, avgRate),
+                        "Action '%s' effective XP/h (%.0f = avg tier XP %.0f × %.0f actions/h [freq %d]) is %.1fx the average (%.0f) — too rewarding".formatted(action.name(), rate, avgXpAcrossTiers(action.baseXp(), action.tierModifier()), actionsPerHour, action.usageFrequency(), deviationRatio, avgRate),
                         action.id(), ACTION));
-            } else if (deviationRatio < 0.25) {
+            } else if (deviationRatio < XP_RATE_LOW_RATIO) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.ACTION_XP_RATE_TOO_LOW,
-                        "Action '%s' effective XP/h (%.0f = avg tier XP %.0f × %.0f actions/h [freq %d]) is %.1fx the average (%.0f) — under-rewarding"
-                                .formatted(action.name(), rate, avgXpAcrossTiers(action.baseXp(), action.tierModifier()), actionsPerHour, action.usageFrequency(), deviationRatio, avgRate),
+                        "Action '%s' effective XP/h (%.0f = avg tier XP %.0f × %.0f actions/h [freq %d]) is %.1fx the average (%.0f) — under-rewarding".formatted(action.name(), rate, avgXpAcrossTiers(action.baseXp(), action.tierModifier()), actionsPerHour, action.usageFrequency(), deviationRatio, avgRate),
                         action.id(), ACTION));
             }
         }
@@ -573,64 +734,41 @@ public class BalancingService {
     private void checkActionXpTooHighForFrequency(List<BalanceIssue> issues, List<SkillActionDTO> allActions) {
         // Warn when a high-frequency action gives too much XP per execution.
         // High-freq actions are performed very often, so even small XP adds up fast.
-        // Suggested max base XP per frequency level (skill portion = 70%):
-        //   freq 5 (720/h): baseXp should be low  — max ~10 XP → ~5040 skill XP/h
-        //   freq 4 (360/h): baseXp moderate       — max ~20 XP → ~5040 skill XP/h
-        //   freq 3 (180/h): baseXp moderate-high  — max ~40 XP → ~5040 skill XP/h
-        //   freq 1-2: no restriction (rare actions can afford high XP)
+        // If a single action alone maxes a skill under the minimum target hours, it's too much.
         for (var action : allActions) {
-            if (action.baseXp() == null || action.baseXp() <= 0
-                    || action.usageFrequency() == null || action.usageFrequency() < 3) continue;
-            var avgTierXp = avgXpAcrossTiers(action.baseXp(), action.tierModifier());
-            var actionsPerHour = frequencyToActionsPerHour(action.usageFrequency());
-            var skillXpPerHour = avgTierXp * 0.70 * actionsPerHour;
-            // If a single action alone maxes a skill in under the minimum target, it's too much
+            if (action.baseXp() == null || action.baseXp() <= 0 || action.usageFrequency() == null || action.usageFrequency() < HIGH_FREQUENCY_THRESHOLD) continue;
+            var skillXpPerHour = standaloneSkillXpRate(action);
             if (skillXpPerHour > SKILL_LVL100_XP / SKILL_MIN_HOURS) {
                 issues.add(new BalanceIssue(
                         BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY,
-                        "Action '%s' (freq %d, ~%.0f/h) gives %.0f skill XP/h alone — would max a skill in ~%.0fh. Reduce base XP or frequency."
-                                .formatted(action.name(), action.usageFrequency(), actionsPerHour, skillXpPerHour, SKILL_LVL100_XP / skillXpPerHour),
+                        "Action '%s' (freq %d, ~%.0f/h) gives %.0f skill XP/h alone — would max a skill in ~%.0fh. Reduce base XP or frequency.".formatted(action.name(), action.usageFrequency(), frequencyToActionsPerHour(action.usageFrequency()), skillXpPerHour, SKILL_LVL100_XP / skillXpPerHour),
                         action.id(), ACTION));
             }
         }
     }
 
-    private void checkSkillTooFewActions(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<SkillActionDTO> allActions) {
-        var actionsBySkill = allActions.stream()
-                .filter(a -> a.skillId() != null)
-                .collect(Collectors.groupingBy(SkillActionDTO::skillId, Collectors.counting()));
+    // --- Item checks ---
 
-        for (var skill : allSkills) {
-            var count = actionsBySkill.getOrDefault(skill.id(), 0L);
-            if (count > 0 && count < 3) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.SKILL_TOO_FEW_ACTIONS,
-                        "Skill '%s' has only %d action(s) — at least 3 recommended for balanced progression"
-                                .formatted(skill.name(), count),
-                        skill.id(), SKILL));
-            }
-        }
+    private void checkItemNoMaterials(List<BalanceIssue> issues, List<ItemDTO> allItems) {
+        allItems.stream()
+                .filter(i -> i.materialIds() == null || i.materialIds().isEmpty())
+                .forEach(item -> issues.add(new BalanceIssue(
+                        BalanceIssueType.ITEM_NO_MATERIALS,
+                        "Item '%s' has no materials assigned".formatted(item.name()),
+                        item.id(), ITEM)));
     }
 
-    private static final double SKILL_LVL100_XP = 290_000.0;
-    private static final double CHAR_LVL100_XP = 900_000.0;
-    private static final int NUM_TIERS = 6;
-    private static final double SKILL_MIN_HOURS = 40.0;
-    private static final double SKILL_MAX_HOURS = 80.0;
-    private static final double CHAR_MIN_HOURS = 120.0;
-    private static final double CHAR_MAX_HOURS = 160.0;
+    // --- XP rate model ---
+    //
+    // Maps usage frequency (1-5) to estimated actions per hour:
+    //   1 = Very Rare    (~30 actions/hour, e.g., repairing a damaged block)
+    //   2 = Rare         (~72 actions/hour)
+    //   3 = Moderate     (~180 actions/hour)
+    //   4 = Frequent     (~360 actions/hour)
+    //   5 = Very Frequent (~720 actions/hour, e.g., placing building blocks, ~1 per 5s)
+    // A high-frequency action with high XP causes very fast leveling.
+    // A low-frequency action can afford higher XP per execution without breaking balance.
 
-    /**
-     * Maps usage frequency (1-5) to estimated actions per hour.
-     * Frequency is suggestive of how often a player performs this action:
-     *   1 = Very Rare   (~30 actions/hour, e.g., repairing a damaged block)
-     *   2 = Rare         (~72 actions/hour)
-     *   3 = Moderate     (~180 actions/hour)
-     *   4 = Frequent     (~360 actions/hour)
-     *   5 = Very Frequent (~720 actions/hour, e.g., placing building blocks, ~1 per 5s)
-     * A high-frequency action with high XP will cause very fast leveling.
-     * A low-frequency action can afford higher XP per execution without breaking balance.
-     */
     static double frequencyToActionsPerHour(int frequency) {
         return switch (frequency) {
             case 1 -> 30.0;
@@ -643,25 +781,39 @@ public class BalancingService {
     }
 
     /**
-     * Computes the average XP across all tiers for an action.
+     * Average XP across all tiers for an action.
      * Tier 1 = baseXp, Tier 2 = baseXp * tierMod, Tier 3 = baseXp * tierMod², ...
-     * Average = baseXp * sum(tierMod^(i-1), i=1..6) / 6
      */
     static double avgXpAcrossTiers(double baseXp, Double tierModifier) {
         var mod = (tierModifier != null && tierModifier > 0) ? tierModifier : 1.0;
         if (mod == 1.0) return baseXp;
         var sum = 0.0;
-        for (int i = 0; i < NUM_TIERS; i++) {
+        for (int i = 0; i < DomainRules.MAX_TIER; i++) {
             sum += Math.pow(mod, i);
         }
-        return baseXp * sum / NUM_TIERS;
+        return baseXp * sum / DomainRules.MAX_TIER;
+    }
+
+    /** Standalone XP/h of an action performed full-time, before the skill/characteristic split. */
+    private static double standaloneTotalXpRate(SkillActionDTO action) {
+        return avgXpAcrossTiers(action.baseXp(), action.tierModifier()) * frequencyToActionsPerHour(action.usageFrequency());
+    }
+
+    /** Standalone XP/h of an action performed full-time, skill portion only. */
+    private static double standaloneSkillXpRate(SkillActionDTO action) {
+        return standaloneTotalXpRate(action) * SKILL_XP_SHARE;
+    }
+
+    /** Standalone XP/h an action gives to a characteristic receiving {@code percentage}% of its pool. */
+    private static double standaloneCharacteristicXpRate(SkillActionDTO action, double percentage) {
+        return standaloneTotalXpRate(action) * CHARACTERISTIC_XP_SHARE * (percentage / DISTRIBUTION_TARGET);
     }
 
     /**
-     * Computes the weighted average XP rate from a list of (standaloneXpRate, frequency) pairs.
-     * Uses frequency as weight: players spend time on actions proportionally to their frequency.
-     * This models the fact that a player can only perform one action at a time.
-     * Adding more actions does not inflate the total — it only shifts the average.
+     * Weighted average XP rate from (standaloneXpRate, frequency) pairs.
+     * Frequency is the weight: players spend time on actions proportionally to how
+     * often they perform them, and can only perform one action at a time — adding
+     * actions shifts the average instead of inflating the total.
      */
     static double weightedAverageXpRate(List<double[]> rateFreqPairs) {
         var totalWeight = 0.0;
@@ -675,173 +827,24 @@ public class BalancingService {
         return totalWeight > 0 ? weightedSum / totalWeight : 0.0;
     }
 
-    private void checkSkillXpProgression(List<BalanceIssue> issues, List<SkillDTO> allSkills, List<SkillActionDTO> allActions) {
-        var actionsBySkill = allActions.stream()
-                .filter(a -> a.skillId() != null && a.baseXp() != null && a.baseXp() > 0
-                        && a.usageFrequency() != null && a.usageFrequency() > 0)
-                .collect(Collectors.groupingBy(SkillActionDTO::skillId));
-
-        for (var skill : allSkills) {
-            var actions = actionsBySkill.get(skill.id());
-            if (actions == null || actions.isEmpty()) continue;
-
-            // Weighted average: each action's standalone skill XP/h, weighted by frequency.
-            // Standalone rate = avgXpAcrossTiers * 0.70 * actionsPerHour(freq).
-            // The player can only do one action at a time, so we average instead of summing.
-            var rateFreqPairs = actions.stream()
-                    .map(a -> new double[]{
-                            avgXpAcrossTiers(a.baseXp(), a.tierModifier()) * 0.70
-                                    * frequencyToActionsPerHour(a.usageFrequency()),
-                            a.usageFrequency()})
-                    .toList();
-            var xpPerHour = weightedAverageXpRate(rateFreqPairs);
-            if (xpPerHour <= 0) continue;
-
-            var hoursToMax = SKILL_LVL100_XP / xpPerHour;
-
-            if (hoursToMax < SKILL_MIN_HOURS) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.SKILL_XP_PROGRESSION_FAST,
-                        "Skill '%s' levels too fast: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f"
-                                .formatted(skill.name(), hoursToMax, SKILL_MIN_HOURS, SKILL_MAX_HOURS, xpPerHour),
-                        skill.id(), SKILL));
-            } else if (hoursToMax > SKILL_MAX_HOURS) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.SKILL_XP_PROGRESSION_SLOW,
-                        "Skill '%s' levels too slowly: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f"
-                                .formatted(skill.name(), hoursToMax, SKILL_MIN_HOURS, SKILL_MAX_HOURS, xpPerHour),
-                        skill.id(), SKILL));
-            }
-        }
-    }
-
-    private void checkCharacteristicTooFewActions(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
-        var countByChar = allActions.stream()
-                .filter(a -> a.distributions() != null)
-                .flatMap(a -> a.distributions().stream())
-                .filter(d -> d.characteristicId() != null)
-                .collect(Collectors.groupingBy(ActionCharacteristicDistributionDTO::characteristicId, Collectors.counting()));
-
-        var charMap = allCharacteristics.stream().collect(Collectors.toMap(CharacteristicDTO::id, c -> c));
-        for (var entry : countByChar.entrySet()) {
-            var c = charMap.get(entry.getKey());
-            if (c == null || NBR_CODE.equals(c.code())) continue;
-            if (entry.getValue() > 0 && entry.getValue() < 3) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS,
-                        "Characteristic '%s' (%s) has only %d action(s) distributing XP to it — at least 3 recommended"
-                                .formatted(c.name(), c.code(), entry.getValue()),
-                        c.id(), CHARACTERISTIC));
-            }
-        }
-    }
-
-    private void checkCharacteristicXpProgression(List<BalanceIssue> issues, List<SkillActionDTO> allActions, List<CharacteristicDTO> allCharacteristics) {
-        var charMap = allCharacteristics.stream().collect(Collectors.toMap(CharacteristicDTO::id, c -> c));
-
-        // Collect per-characteristic: list of (standaloneCharXpRate, freq) pairs from contributing actions
-        var charRateFreqPairs = new HashMap<Long, List<double[]>>();
-
+    /** Per-key standalone characteristic XP/h pairs collected across all action distributions. */
+    private static <K> Map<K, List<double[]>> collectCharacteristicXpRates(List<SkillActionDTO> allActions, Function<ActionCharacteristicDistributionDTO, K> keyExtractor) {
+        var rateFreqPairs = new HashMap<K, List<double[]>>();
         for (var action : allActions) {
-            if (action.distributions() == null || action.baseXp() == null || action.baseXp() <= 0
-                    || action.usageFrequency() == null || action.usageFrequency() <= 0) continue;
-            var avgTierXp = avgXpAcrossTiers(action.baseXp(), action.tierModifier());
-            var charXpPool = avgTierXp * 0.30;
+            if (action.distributions() == null || action.baseXp() == null || action.baseXp() <= 0 || action.usageFrequency() == null || action.usageFrequency() <= 0) continue;
             for (var dist : action.distributions()) {
-                if (dist.characteristicId() == null) continue;
-                var pct = dist.percentage() != null ? dist.percentage() : 0.0;
-                var xpPerExec = charXpPool * (pct / 100.0);
-                // Standalone rate = XP this action would give per hour if done full-time
-                var standaloneRate = xpPerExec * frequencyToActionsPerHour(action.usageFrequency());
-                charRateFreqPairs.computeIfAbsent(dist.characteristicId(), _ -> new ArrayList<>())
-                        .add(new double[]{standaloneRate, action.usageFrequency()});
+                var key = keyExtractor.apply(dist);
+                if (key == null) continue;
+                var percentage = dist.percentage() != null ? dist.percentage() : 0.0;
+                rateFreqPairs.computeIfAbsent(key, _ -> new ArrayList<>()).add(new double[]{standaloneCharacteristicXpRate(action, percentage), action.usageFrequency()});
             }
         }
-
-        for (var entry : charRateFreqPairs.entrySet()) {
-            var c = charMap.get(entry.getKey());
-            if (c == null || NBR_CODE.equals(c.code())) continue;
-
-            var pairs = entry.getValue();
-            if (pairs.isEmpty()) continue;
-
-            // Weighted average: player can only do one action at a time.
-            // Each action's standalone char XP/h is weighted by its frequency.
-            var xpPerHour = weightedAverageXpRate(pairs);
-            if (xpPerHour <= 0) continue;
-
-            var hoursToMax = CHAR_LVL100_XP / xpPerHour;
-
-            if (hoursToMax < CHAR_MIN_HOURS) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST,
-                        "Characteristic '%s' (%s) levels too fast: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f"
-                                .formatted(c.name(), c.code(), hoursToMax, CHAR_MIN_HOURS, CHAR_MAX_HOURS, xpPerHour),
-                        c.id(), CHARACTERISTIC));
-            } else if (hoursToMax > CHAR_MAX_HOURS) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW,
-                        "Characteristic '%s' (%s) levels too slowly: ~%.1fh to lvl 100 (target: %.0f-%.0fh). XP/hour: %.0f"
-                                .formatted(c.name(), c.code(), hoursToMax, CHAR_MIN_HOURS, CHAR_MAX_HOURS, xpPerHour),
-                        c.id(), CHARACTERISTIC));
-            }
-        }
+        return rateFreqPairs;
     }
 
-    private void checkCategoryEmpty(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
-        var usedCategories = allSkills.stream()
-                .map(SkillDTO::category)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+    // --- Aggregated statistics & chart data ---
 
-        for (var cat : SkillCategory.values()) {
-            if (!usedCategories.contains(cat.name())) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.CATEGORY_EMPTY,
-                        "Category '%s' has no skills assigned".formatted(cat.getDisplayName()),
-                        null, SKILL));
-            }
-        }
-    }
-
-    private void checkCategoryImbalanced(List<BalanceIssue> issues, List<SkillDTO> allSkills) {
-        var countByCategory = allSkills.stream()
-                .filter(s -> s.category() != null)
-                .collect(Collectors.groupingBy(SkillDTO::category, Collectors.counting()));
-
-        if (countByCategory.size() < 2) return;
-        var avg = countByCategory.values().stream().mapToLong(Long::longValue).average().orElse(0);
-        if (avg == 0) return;
-
-        for (var entry : countByCategory.entrySet()) {
-            var ratio = entry.getValue() / avg;
-            if (ratio > 2.0 || ratio < 0.5) {
-                issues.add(new BalanceIssue(
-                        BalanceIssueType.CATEGORY_IMBALANCED,
-                        "Category '%s' has %d skills (avg: %.1f) — significantly imbalanced".formatted(entry.getKey(), entry.getValue(), avg),
-                        null, SKILL));
-            }
-        }
-    }
-
-    private void checkResearchNoSkill(List<BalanceIssue> issues, List<ResearchDTO> allResearches) {
-        allResearches.stream()
-                .filter(r -> r.skillId() == null)
-                .forEach(r -> issues.add(new BalanceIssue(
-                        BalanceIssueType.RESEARCH_NO_SKILL,
-                        "Research '%s' has no skill assigned".formatted(r.name()),
-                        r.id(), RESEARCH)));
-    }
-
-    private void checkItemNoMaterials(List<BalanceIssue> issues) {
-        itemService.findAll().stream()
-                .filter(i -> i.materialIds() == null || i.materialIds().isEmpty())
-                .forEach(item -> issues.add(new BalanceIssue(
-                        BalanceIssueType.ITEM_NO_MATERIALS,
-                        "Item '%s' has no materials assigned".formatted(item.name()),
-                        item.id(), "Item")));
-    }
-
+    @Transactional(readOnly = true)
     public BalanceStatistics getStatistics() {
         var researches = researchService.findAll();
         var items = itemService.findAll();
@@ -850,15 +853,19 @@ public class BalancingService {
         var abilities = abilityService.findAll();
         var actions = skillActionService.findAll();
 
-        var avgWeight = researches.stream().mapToDouble(this::calculateGameplayWeight).average().orElse(0.0);
+        var avgWeight = researches.stream()
+                .mapToDouble(r -> calculateGameplayWeight(r, researches))
+                .average().orElse(0.0);
         var avgItems = researches.stream().mapToInt(ResearchDTO::unlockedItemCount).average().orElse(0.0);
-        var avgPrereqs = researches.stream().mapToInt(r -> r.prerequisiteIds().size()).average().orElse(0.0);
+        var avgPrereqs = researches.stream()
+                .mapToInt(r -> r.prerequisiteIds() != null ? r.prerequisiteIds().size() : 0)
+                .average().orElse(0.0);
 
         return new BalanceStatistics(
                 researches.size(), items.size(),
                 avgWeight, avgItems, avgPrereqs,
-                findIsolatedResearches().size(),
-                findOrphanItems().size(),
+                (int) researches.stream().filter(BalancingService::isIsolated).count(),
+                (int) items.stream().filter(i -> i.researchId() == null).count(),
                 skills.size(), characteristics.size(),
                 abilities.size(), actions.size()
         );
@@ -871,12 +878,14 @@ public class BalancingService {
             String entityType
     ) {}
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getSkillCountByCategory() {
         return skillService.findAll().stream()
                 .filter(s -> s.category() != null)
                 .collect(Collectors.groupingBy(SkillDTO::category, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getSkillCountPerCharacteristic() {
         return skillService.findAll().stream()
                 .filter(s -> s.characteristicLinks() != null)
@@ -886,39 +895,39 @@ public class BalancingService {
                         Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Double> getAbilityCompletenessPerSkill() {
         return skillService.findAll().stream()
                 .collect(Collectors.toMap(
                         SkillDTO::name,
-                        s -> s.abilityCount() * 10.0,
+                        s -> s.abilityCount() * 100.0 / Ability.MAX_PER_SKILL,
                         (a, _) -> a));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getActionCountPerSkill() {
         return skillActionService.findAll().stream()
                 .filter(a -> a.skillName() != null)
                 .collect(Collectors.groupingBy(SkillActionDTO::skillName, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Double> getAvgSkillXpPerSkill() {
         var actionsBySkill = skillActionService.findAll().stream()
-                .filter(a -> a.skillName() != null && a.baseXp() != null
-                        && a.usageFrequency() != null && a.usageFrequency() > 0)
+                .filter(a -> a.skillName() != null && a.baseXp() != null && a.usageFrequency() != null && a.usageFrequency() > 0)
                 .collect(Collectors.groupingBy(SkillActionDTO::skillName));
 
         var result = new HashMap<String, Double>();
         for (var entry : actionsBySkill.entrySet()) {
             var pairs = entry.getValue().stream()
-                    .map(a -> new double[]{
-                            avgXpAcrossTiers(a.baseXp(), a.tierModifier()) * 0.70
-                                    * frequencyToActionsPerHour(a.usageFrequency()),
-                            a.usageFrequency()})
+                    .map(a -> new double[]{standaloneSkillXpRate(a), a.usageFrequency()})
                     .toList();
             result.put(entry.getKey(), weightedAverageXpRate(pairs));
         }
         return result;
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getActionCountPerCharacteristic() {
         return skillActionService.findAll().stream()
                 .filter(a -> a.distributions() != null)
@@ -929,31 +938,19 @@ public class BalancingService {
                         Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Double> getAvgCharacteristicXpPerCharacteristic() {
         var allActions = skillActionService.findAll();
-        var charRateFreqPairs = new HashMap<String, List<double[]>>();
-
-        for (var action : allActions) {
-            if (action.distributions() == null || action.baseXp() == null
-                    || action.usageFrequency() == null || action.usageFrequency() <= 0) continue;
-            var charXpPool = avgXpAcrossTiers(action.baseXp(), action.tierModifier()) * 0.30;
-            var actionsPerHour = frequencyToActionsPerHour(action.usageFrequency());
-            for (var dist : action.distributions()) {
-                if (dist.characteristicCode() == null || dist.characteristicCode().isEmpty()) continue;
-                var pct = dist.percentage() != null ? dist.percentage() : 0.0;
-                var standaloneRate = charXpPool * (pct / 100.0) * actionsPerHour;
-                charRateFreqPairs.computeIfAbsent(dist.characteristicCode(), _ -> new ArrayList<>())
-                        .add(new double[]{standaloneRate, action.usageFrequency()});
-            }
-        }
+        var ratesByCode = collectCharacteristicXpRates(allActions, dist -> dist.characteristicCode() == null || dist.characteristicCode().isEmpty() ? null : dist.characteristicCode());
 
         var result = new HashMap<String, Double>();
-        for (var entry : charRateFreqPairs.entrySet()) {
+        for (var entry : ratesByCode.entrySet()) {
             result.put(entry.getKey(), weightedAverageXpRate(entry.getValue()));
         }
         return result;
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getMaterialUsageCount() {
         return itemService.findAll().stream()
                 .filter(i -> i.materialNames() != null)
@@ -961,11 +958,12 @@ public class BalancingService {
                 .collect(Collectors.groupingBy(n -> n, Collectors.counting()));
     }
 
+    @Transactional(readOnly = true)
     public Map<Integer, Long> getAbilityCountPerUnlockLevel() {
         return abilityService.findAll().stream()
                 .filter(a -> a.unlockLevel() != null)
                 .collect(Collectors.groupingBy(
-                        a -> ((a.unlockLevel() - 1) / 10) * 10 + 1,
+                        a -> ((a.unlockLevel() - 1) / Ability.UNLOCK_LEVEL_STEP) * Ability.UNLOCK_LEVEL_STEP + 1,
                         Collectors.counting()));
     }
 
@@ -973,8 +971,6 @@ public class BalancingService {
         ISOLATED_RESEARCH,
         ORPHAN_ITEM,
         TIER_GAP,
-        OVERPOWERED,
-        PROGRESSION_BREAK,
         TIER_PREREQUISITE_VIOLATION,
         ITEM_TIER_GAP,
         HIGH_WEIGHT,

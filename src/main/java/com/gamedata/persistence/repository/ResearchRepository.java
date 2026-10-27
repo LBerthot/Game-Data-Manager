@@ -37,6 +37,9 @@ public interface ResearchRepository extends JpaRepository<Research, Long> {
     @Query("SELECT DISTINCT r FROM Research r LEFT JOIN FETCH r.unlockedItems WHERE r IN :researches")
     List<Research> fetchUnlockedItems(@Param("researches") List<Research> researches);
 
+    @Query("SELECT DISTINCT r FROM Research r LEFT JOIN FETCH r.unlockedBy WHERE r IN :researches")
+    List<Research> fetchUnlockedBy(@Param("researches") List<Research> researches);
+
     @Query("SELECT DISTINCT r FROM Research r LEFT JOIN FETCH r.skill WHERE r.prerequisites IS EMPTY ORDER BY r.tier, r.name")
     List<Research> findRootResearches();
 

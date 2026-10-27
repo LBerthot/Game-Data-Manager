@@ -1,5 +1,6 @@
 package com.gamedata.service;
 
+import com.gamedata.domain.DomainRules;
 import com.gamedata.domain.dto.ItemDTO;
 import com.gamedata.domain.entity.Item;
 import com.gamedata.domain.entity.Material;
@@ -19,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -34,6 +36,7 @@ public class ItemService {
     public ItemDTO create(ItemDTO dto) {
         log.info("Creating item: {}", dto.name());
         validateItem(dto);
+        validateCodeUnique(dto.code(), null);
 
         var item = Item.builder()
                 .code(dto.code())
@@ -54,8 +57,9 @@ public class ItemService {
     public ItemDTO update(ItemDTO dto) {
         log.info("Updating item: {}", dto.id());
         validateItem(dto);
+        validateCodeUnique(dto.code(), dto.id());
 
-        var item = itemRepository.findByIdWithRelations(dto.id()).orElseThrow(() -> new IllegalArgumentException("Item not found: ".concat(dto.id().toString())));
+        var item = itemRepository.findByIdWithRelations(dto.id()).orElseThrow(() -> new IllegalArgumentException("Item not found: %d".formatted(dto.id())));
 
         item.setCode(dto.code());
         item.setName(dto.name());
@@ -71,25 +75,28 @@ public class ItemService {
     }
 
     private Set<Material> resolveMaterials(Set<Long> ids) {
-        if (ids == null || ids.isEmpty()) return new HashSet<>();
-        return ids.stream()
-                .map(materialRepository::findById)
-                .flatMap(Optional::stream)
-                .collect(Collectors.toCollection(HashSet::new));
+        return resolveAll(ids, "Material", materialRepository::findAllById, Material::getId);
     }
 
     private Set<ResourceType> resolveResourceTypes(Set<Long> ids) {
+        return resolveAll(ids, "ResourceType", resourceTypeRepository::findAllById, ResourceType::getId);
+    }
+
+    /** Resolves referenced ids in one query; unknown ids are rejected instead of silently dropped. */
+    private static <T> Set<T> resolveAll(Set<Long> ids, String entityName, Function<Iterable<Long>, List<T>> finder, Function<T, Long> idExtractor) {
         if (ids == null || ids.isEmpty()) return new HashSet<>();
-        return ids.stream()
-                .map(resourceTypeRepository::findById)
-                .flatMap(Optional::stream)
-                .collect(Collectors.toCollection(HashSet::new));
+        var found = finder.apply(ids);
+        if (found.size() != ids.size()) {
+            var foundIds = found.stream().map(idExtractor).collect(Collectors.toSet());
+            var missingIds = ids.stream().filter(id -> !foundIds.contains(id)).toList();
+            throw new IllegalArgumentException("%s not found: %s".formatted(entityName, missingIds));
+        }
+        return new HashSet<>(found);
     }
 
     private Research resolveResearch(Long researchId) {
         if (researchId == null) return null;
-        return researchRepository.findById(researchId)
-                .orElseThrow(() -> new IllegalArgumentException("Research not found: ".concat(researchId.toString())));
+        return researchRepository.findById(researchId).orElseThrow(() -> new IllegalArgumentException("Research not found: %d".formatted(researchId)));
     }
 
     @Transactional
@@ -98,42 +105,52 @@ public class ItemService {
         itemRepository.deleteById(id);
     }
 
+    @Transactional(readOnly = true)
     public Optional<ItemDTO> findById(Long id) {
         return itemRepository.findByIdWithRelations(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findAll() {
         return EntityMapper.toItemDTOList(itemRepository.findAllWithRelations());
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findByTier(Integer tier) {
         return EntityMapper.toItemDTOList(itemRepository.findByTierOrderByName(tier));
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findByType(String type) {
         return EntityMapper.toItemDTOList(itemRepository.findByTypeOrderByTierAscNameAsc(type));
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findByResearch(Long researchId) {
         return EntityMapper.toItemDTOList(itemRepository.findByResearchIdOrderByName(researchId));
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> search(String searchTerm) {
         return EntityMapper.toItemDTOList(itemRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    @Transactional(readOnly = true)
     public List<String> getAllTypes() {
         return itemRepository.findAllTypes();
     }
 
+    @Transactional(readOnly = true)
     public List<ItemDTO> findItemsWithoutResearch() {
         return EntityMapper.toItemDTOList(itemRepository.findItemsWithoutResearch());
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return itemRepository.existsByCode(code);
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
         return itemRepository.findByCode(code)
                 .map(item -> !item.getId().equals(excludeId))
@@ -150,8 +167,16 @@ public class ItemService {
         if (dto.type() == null || dto.type().isBlank()) {
             throw new IllegalArgumentException("Item type cannot be empty");
         }
-        if (dto.tier() == null || dto.tier() < 1 || dto.tier() > 6) {
-            throw new IllegalArgumentException("Item tier must be between 1 and 6");
+        if (dto.tier() == null || dto.tier() < DomainRules.MIN_TIER || dto.tier() > DomainRules.MAX_TIER) {
+            throw new IllegalArgumentException("Item tier must be between %d and %d".formatted(DomainRules.MIN_TIER, DomainRules.MAX_TIER));
         }
+    }
+
+    private void validateCodeUnique(String code, Long currentId) {
+        itemRepository.findByCode(code).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new IllegalArgumentException("Item code '%s' already exists".formatted(code));
+            }
+        });
     }
 }

@@ -16,11 +16,16 @@ import java.util.List;
 @EqualsAndHashCode(of = "id")
 @ToString(of = {"code", "name"})
 public class Characteristic {
+
+    public static final int CODE_MIN_LENGTH = 2;
+    public static final int CODE_MAX_LENGTH = 4;
+    public static final String CODE_PATTERN = "[A-Za-z]+";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 4)
+    @Column(nullable = false, unique = true, length = CODE_MAX_LENGTH)
     private String code;
 
     @Column(nullable = false)

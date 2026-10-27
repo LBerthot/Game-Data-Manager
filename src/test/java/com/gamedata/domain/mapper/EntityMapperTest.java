@@ -187,7 +187,6 @@ class EntityMapperTest {
                 .name("Advanced Combat")
                 .tier(2)
                 .description("Advanced")
-                .gameplayWeight(10.0)
                 .skill(skill)
                 .unlockedItems(List.of(item))
                 .prerequisites(Set.of(prereq))
@@ -204,7 +203,7 @@ class EntityMapperTest {
         assertThat(dto.unlockedItemNames()).containsExactly("Sword");
         assertThat(dto.prerequisiteIds()).containsExactly(3L);
         assertThat(dto.prerequisiteNames()).containsExactly("Basic");
-        assertThat(dto.gameplayWeight()).isEqualTo(10.0);
+        assertThat(dto.gameplayWeight()).isEqualTo(3.0);
     }
 
     @Test

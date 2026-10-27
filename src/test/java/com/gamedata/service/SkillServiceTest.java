@@ -4,7 +4,6 @@ import com.gamedata.domain.dto.SkillDTO;
 import com.gamedata.domain.entity.Skill;
 import com.gamedata.persistence.repository.CharacteristicRepository;
 import com.gamedata.persistence.repository.SkillRepository;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,14 +27,11 @@ class SkillServiceTest {
     @Mock
     private CharacteristicRepository characteristicRepository;
 
-    @Mock
-    private EntityManager entityManager;
-
     private SkillService skillService;
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillRepository, characteristicRepository, entityManager);
+        skillService = new SkillService(skillRepository, characteristicRepository);
     }
 
     @Test
@@ -51,7 +47,7 @@ class SkillServiceTest {
         assertThat(result.id()).isEqualTo(1L);
         assertThat(result.name()).isEqualTo("Combat");
         assertThat(result.description()).isEqualTo("Combat skills");
-        verify(skillRepository, times(2)).save(any(Skill.class));
+        verify(skillRepository).save(any(Skill.class));
     }
 
     @Test
@@ -78,7 +74,7 @@ class SkillServiceTest {
         Skill existingSkill = new Skill("COMBAT", "Combat", "Combat skills");
         existingSkill.setId(1L);
 
-        when(skillRepository.findById(1L)).thenReturn(Optional.of(existingSkill));
+        when(skillRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(existingSkill));
         when(skillRepository.save(any(Skill.class))).thenReturn(existingSkill);
 
         SkillDTO result = skillService.update(inputDto);
@@ -91,7 +87,7 @@ class SkillServiceTest {
     void update_withNonExistentId_shouldThrowException() {
         SkillDTO inputDto = SkillDTO.builder().id(999L).code("COMBAT").name("Name").description("Description").color("#3498db").build();
 
-        when(skillRepository.findById(999L)).thenReturn(Optional.empty());
+        when(skillRepository.findByIdWithRelations(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> skillService.update(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -110,7 +106,7 @@ class SkillServiceTest {
         Skill skill = new Skill("COMBAT", "Combat");
         skill.setId(1L);
 
-        when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));
+        when(skillRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(skill));
 
         Optional<SkillDTO> result = skillService.findById(1L);
 
@@ -120,7 +116,7 @@ class SkillServiceTest {
 
     @Test
     void findById_withNonExistentId_shouldReturnEmpty() {
-        when(skillRepository.findById(999L)).thenReturn(Optional.empty());
+        when(skillRepository.findByIdWithRelations(999L)).thenReturn(Optional.empty());
 
         Optional<SkillDTO> result = skillService.findById(999L);
 

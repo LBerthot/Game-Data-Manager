@@ -2,6 +2,8 @@ package com.gamedata.service;
 
 import com.gamedata.domain.dto.AbilityDTO;
 import com.gamedata.domain.entity.Ability;
+import com.gamedata.domain.entity.Characteristic;
+import com.gamedata.domain.entity.Skill;
 import com.gamedata.domain.mapper.EntityMapper;
 import com.gamedata.persistence.repository.AbilityRepository;
 import com.gamedata.persistence.repository.CharacteristicRepository;
@@ -27,50 +29,36 @@ public class AbilityService {
     public AbilityDTO create(AbilityDTO dto) {
         log.info("Creating ability: {} for skill {} / characteristic {}", dto.name(), dto.skillId(), dto.characteristicId());
         validateAbility(dto);
+        validateCodeUnique(dto.code(), null);
 
-        if (dto.skillId() != null) {
-            long count = abilityRepository.countBySkillId(dto.skillId());
-            if (count >= 10) {
-                throw new IllegalArgumentException("Skill cannot have more than 10 abilities");
-            }
+        if (dto.skillId() != null && abilityRepository.countBySkillId(dto.skillId()) >= Ability.MAX_PER_SKILL) {
+            throw new IllegalArgumentException("Skill cannot have more than %d abilities".formatted(Ability.MAX_PER_SKILL));
         }
 
-        var builder = Ability.builder()
+        var ability = Ability.builder()
                 .code(dto.code())
                 .name(dto.name())
                 .description(dto.description())
                 .unlockLevel(dto.unlockLevel())
-                .effectDescription(dto.effectDescription());
+                .effectDescription(dto.effectDescription())
+                .skill(resolveSkill(dto.skillId()))
+                .characteristic(resolveCharacteristic(dto.characteristicId()))
+                .build();
 
-        if (dto.skillId() != null) {
-            builder.skill(skillRepository.findById(dto.skillId())
-                    .orElseThrow(() -> new IllegalArgumentException("Skill not found: %d".formatted(dto.skillId()))));
-        }
-        if (dto.characteristicId() != null) {
-            builder.characteristic(characteristicRepository.findById(dto.characteristicId())
-                    .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(dto.characteristicId()))));
-        }
-
-        return EntityMapper.toDTO(abilityRepository.save(builder.build()));
+        return EntityMapper.toDTO(abilityRepository.save(ability));
     }
 
     @Transactional
     public AbilityDTO update(AbilityDTO dto) {
         log.info("Updating ability: {}", dto.id());
         validateAbility(dto);
+        validateCodeUnique(dto.code(), dto.id());
 
-        var ability = abilityRepository.findById(dto.id())
-                .orElseThrow(() -> new IllegalArgumentException("Ability not found: %d".formatted(dto.id())));
+        var ability = abilityRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Ability not found: %d".formatted(dto.id())));
 
-        // Check ability limit for skill, but exclude the current ability
-        if (dto.skillId() != null) {
-            long count = abilityRepository.countBySkillId(dto.skillId());
-            // If ability is being moved to a different skill or skill is unchanged,
-            // we need to check if the new skill already has 10 abilities
-            var currentSkillId = ability.getSkill() != null ? ability.getSkill().getId() : null;
-            if (!dto.skillId().equals(currentSkillId) && count >= 10) {
-                throw new IllegalArgumentException("Skill cannot have more than 10 abilities");
-            }
+        var currentSkillId = ability.getSkill() != null ? ability.getSkill().getId() : null;
+        if (dto.skillId() != null && !dto.skillId().equals(currentSkillId) && abilityRepository.countBySkillId(dto.skillId()) >= Ability.MAX_PER_SKILL) {
+            throw new IllegalArgumentException("Skill cannot have more than %d abilities".formatted(Ability.MAX_PER_SKILL));
         }
 
         ability.setCode(dto.code());
@@ -78,19 +66,8 @@ public class AbilityService {
         ability.setDescription(dto.description());
         ability.setUnlockLevel(dto.unlockLevel());
         ability.setEffectDescription(dto.effectDescription());
-
-        if (dto.skillId() != null) {
-            ability.setSkill(skillRepository.findById(dto.skillId())
-                    .orElseThrow(() -> new IllegalArgumentException("Skill not found: %d".formatted(dto.skillId()))));
-        } else {
-            ability.setSkill(null);
-        }
-        if (dto.characteristicId() != null) {
-            ability.setCharacteristic(characteristicRepository.findById(dto.characteristicId())
-                    .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(dto.characteristicId()))));
-        } else {
-            ability.setCharacteristic(null);
-        }
+        ability.setSkill(resolveSkill(dto.skillId()));
+        ability.setCharacteristic(resolveCharacteristic(dto.characteristicId()));
 
         return EntityMapper.toDTO(abilityRepository.save(ability));
     }
@@ -101,26 +78,40 @@ public class AbilityService {
         abilityRepository.deleteById(id);
     }
 
+    @Transactional(readOnly = true)
     public Optional<AbilityDTO> findById(Long id) {
-        return abilityRepository.findById(id).map(EntityMapper::toDTO);
+        return abilityRepository.findByIdWithRelations(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<AbilityDTO> findAll() {
         return EntityMapper.toAbilityDTOList(abilityRepository.findAllWithSkill());
     }
 
+    @Transactional(readOnly = true)
     public List<AbilityDTO> findBySkillId(Long skillId) {
         return EntityMapper.toAbilityDTOList(abilityRepository.findBySkillIdWithSkill(skillId));
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return abilityRepository.existsByCode(code);
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return abilityRepository.findByCode(code)
-                .map(a -> !a.getId().equals(excludeId))
-                .orElse(false);
+        return abilityRepository.findByCode(code).map(a -> !a.getId().equals(excludeId)).orElse(false);
+    }
+
+    private Skill resolveSkill(Long skillId) {
+        if (skillId == null) return null;
+        return skillRepository.findById(skillId).orElseThrow(() -> new IllegalArgumentException("Skill not found: %d".formatted(skillId)));
+    }
+
+    private Characteristic resolveCharacteristic(Long characteristicId) {
+        if (characteristicId == null) return null;
+        return characteristicRepository.findById(characteristicId)
+                .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(characteristicId)));
     }
 
     private void validateAbility(AbilityDTO dto) {
@@ -133,11 +124,19 @@ public class AbilityService {
         if (dto.skillId() == null && dto.characteristicId() == null) {
             throw new IllegalArgumentException("Ability must be linked to a skill or a characteristic");
         }
-        if (dto.unlockLevel() == null || dto.unlockLevel() < 10 || dto.unlockLevel() > 100) {
-            throw new IllegalArgumentException("Ability unlock level must be between 10 and 100");
+        if (dto.unlockLevel() == null || dto.unlockLevel() < Ability.MIN_UNLOCK_LEVEL || dto.unlockLevel() > Ability.MAX_UNLOCK_LEVEL) {
+            throw new IllegalArgumentException("Ability unlock level must be between %d and %d".formatted(Ability.MIN_UNLOCK_LEVEL, Ability.MAX_UNLOCK_LEVEL));
         }
-        if (dto.unlockLevel() % 10 != 0) {
-            throw new IllegalArgumentException("Ability unlock level must be a multiple of 10");
+        if (dto.unlockLevel() % Ability.UNLOCK_LEVEL_STEP != 0) {
+            throw new IllegalArgumentException("Ability unlock level must be a multiple of %d".formatted(Ability.UNLOCK_LEVEL_STEP));
         }
+    }
+
+    private void validateCodeUnique(String code, Long currentId) {
+        abilityRepository.findByCode(code).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new IllegalArgumentException("Ability code '%s' already exists".formatted(code));
+            }
+        });
     }
 }

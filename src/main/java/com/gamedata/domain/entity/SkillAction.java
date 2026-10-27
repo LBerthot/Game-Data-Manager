@@ -16,6 +16,14 @@ import java.util.List;
 @EqualsAndHashCode(of = "id")
 @ToString(of = {"name", "baseXp"})
 public class SkillAction {
+
+    /** Multiplicative XP factor applied per tier (1.1 = +10% per tier). */
+    public static final double DEFAULT_TIER_MODIFIER = 1.1;
+    public static final double MIN_TIER_MODIFIER = 1.0;
+    public static final double MAX_TIER_MODIFIER = 10.0;
+    public static final double DEFAULT_BASE_XP = 10.0;
+    public static final int DEFAULT_USAGE_FREQUENCY = 3;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -35,19 +43,19 @@ public class SkillAction {
 
     @Column(nullable = false)
     @Builder.Default
-    private Double baseXp = 10.0;
+    private Double baseXp = DEFAULT_BASE_XP;
 
     @Column(nullable = false)
     @Builder.Default
-    private Double tierModifier = 0.10;
+    private Double tierModifier = DEFAULT_TIER_MODIFIER;
 
     /**
      * Usage frequency: 1 = very rare, 2 = rare, 3 = moderate, 4 = frequent, 5 = very frequent.
      * Represents how often a player is expected to perform this action.
      */
-    @Column(columnDefinition = "INTEGER DEFAULT 3")
+    @Column(nullable = false)
     @Builder.Default
-    private Integer usageFrequency = 3;
+    private Integer usageFrequency = DEFAULT_USAGE_FREQUENCY;
 
     @OneToMany(mappedBy = "skillAction", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

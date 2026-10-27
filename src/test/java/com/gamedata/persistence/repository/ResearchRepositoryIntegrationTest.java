@@ -32,7 +32,6 @@ class ResearchRepositoryIntegrationTest {
                 .name("Weapons")
                 .tier(1)
                 .description("Weapon research")
-                .gameplayWeight(10.0)
                 .build();
 
         var saved = researchRepository.save(research);

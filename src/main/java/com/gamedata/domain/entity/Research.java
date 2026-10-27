@@ -48,12 +48,9 @@ public class Research {
     @Builder.Default
     private Set<Research> unlockedBy = new HashSet<>();
 
-    @OneToMany(mappedBy = "research", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "research")
     @Builder.Default
     private List<Item> unlockedItems = new ArrayList<>();
-
-    @Column
-    private Double gameplayWeight;
 
     public Research(String name, Integer tier) {
         this.name = name;

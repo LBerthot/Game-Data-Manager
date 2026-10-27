@@ -237,7 +237,7 @@ class ItemServiceTest {
         var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(1L), List.of("Iron"), Set.of(), List.of(), null, null);
         var savedItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).materials(Set.of(material)).build();
 
-        when(materialRepository.findById(1L)).thenReturn(Optional.of(material));
+        when(materialRepository.findAllById(Set.of(1L))).thenReturn(List.of(material));
         when(itemRepository.save(any(Item.class))).thenReturn(savedItem);
         when(itemRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(savedItem));
 
@@ -259,6 +259,28 @@ class ItemServiceTest {
         var result = itemService.create(inputDto);
 
         assertThat(result.researchId()).isEqualTo(1L);
+    }
+
+    @Test
+    void create_withNonExistentMaterial_shouldThrowException() {
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(999L), List.of(), Set.of(), List.of(), null, null);
+
+        when(materialRepository.findAllById(Set.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> itemService.create(inputDto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Material not found");
+    }
+
+    @Test
+    void create_withNonExistentResourceType_shouldThrowException() {
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(999L), List.of(), null, null);
+
+        when(resourceTypeRepository.findAllById(Set.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> itemService.create(inputDto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ResourceType not found");
     }
 
     @Test

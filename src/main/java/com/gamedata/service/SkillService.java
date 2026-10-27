@@ -13,7 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -21,62 +24,79 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class SkillService {
 
+    private static final String DEFAULT_COLOR = "#3498db";
+
     private final SkillRepository skillRepository;
     private final CharacteristicRepository characteristicRepository;
-    private final jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public SkillDTO create(SkillDTO dto) {
         log.info("Creating skill: {}", dto.name());
         validateSkill(dto);
+        validateCodeUnique(dto.code(), null);
 
         var skill = Skill.builder()
                 .code(dto.code())
                 .name(dto.name())
                 .description(dto.description())
-                .color(dto.color() != null ? dto.color() : "#3498db")
+                .color(dto.color() != null ? dto.color() : DEFAULT_COLOR)
                 .category(resolveCategory(dto.category()))
                 .build();
 
-        var saved = skillRepository.save(skill);
-        syncCharacteristicLinks(saved, dto.characteristicLinks());
-        return EntityMapper.toDTO(skillRepository.save(saved));
+        syncCharacteristicLinks(skill, dto.characteristicLinks());
+        return EntityMapper.toDTO(skillRepository.save(skill));
     }
 
     @Transactional
     public SkillDTO update(SkillDTO dto) {
         log.info("Updating skill: {}", dto.id());
         validateSkill(dto);
+        validateCodeUnique(dto.code(), dto.id());
 
-        var skill = skillRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Skill not found: ".concat(dto.id().toString())));
+        var skill = skillRepository.findByIdWithRelations(dto.id())
+                .orElseThrow(() -> new IllegalArgumentException("Skill not found: %d".formatted(dto.id())));
 
         skill.setCode(dto.code());
         skill.setName(dto.name());
         skill.setDescription(dto.description());
-        skill.setColor(dto.color() != null ? dto.color() : "#3498db");
+        skill.setColor(dto.color() != null ? dto.color() : DEFAULT_COLOR);
         skill.setCategory(resolveCategory(dto.category()));
         syncCharacteristicLinks(skill, dto.characteristicLinks());
 
         return EntityMapper.toDTO(skillRepository.save(skill));
     }
 
+    /**
+     * Reconciles the persisted links with the desired list: kept links are updated in
+     * place and removed links are orphaned. This avoids the transient
+     * (skill_id, characteristic_id) unique violation that a clear-and-rebuild causes.
+     */
     private void syncCharacteristicLinks(Skill skill, List<SkillCharacteristicLinkDTO> linkDTOs) {
         if (linkDTOs == null) return;
 
-        skill.getCharacteristicLinks().clear();
-        entityManager.flush();
-
+        Map<Long, SkillCharacteristicLinkDTO> desired = new LinkedHashMap<>();
         for (var linkDTO : linkDTOs) {
-            if (linkDTO.characteristicId() == null) continue;
-            var characteristic = characteristicRepository.findById(linkDTO.characteristicId())
-                    .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(linkDTO.characteristicId())));
+            if (linkDTO.characteristicId() != null) {
+                desired.put(linkDTO.characteristicId(), linkDTO);
+            }
+        }
 
-            var link = SkillCharacteristicLink.builder()
+        var links = skill.getCharacteristicLinks();
+        links.removeIf(link -> !desired.containsKey(link.getCharacteristic().getId()));
+        links.forEach(link -> link.setWeight(Objects.requireNonNullElse(desired.get(link.getCharacteristic().getId()).weight(), 0.0)));
+
+        for (var linkDTO : desired.values()) {
+            var characteristicId = linkDTO.characteristicId();
+            var alreadyLinked = links.stream().anyMatch(link -> link.getCharacteristic().getId().equals(characteristicId));
+            if (alreadyLinked) continue;
+
+            var characteristic = characteristicRepository.findById(characteristicId)
+                    .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(characteristicId)));
+            links.add(SkillCharacteristicLink.builder()
                     .skill(skill)
                     .characteristic(characteristic)
-                    .weight(linkDTO.weight() != null ? linkDTO.weight() : 0.0)
-                    .build();
-            skill.getCharacteristicLinks().add(link);
+                    .weight(Objects.requireNonNullElse(linkDTO.weight(), 0.0))
+                    .build());
         }
     }
 
@@ -86,22 +106,27 @@ public class SkillService {
         skillRepository.deleteById(id);
     }
 
+    @Transactional(readOnly = true)
     public Optional<SkillDTO> findById(Long id) {
-        return skillRepository.findById(id).map(EntityMapper::toDTO);
+        return skillRepository.findByIdWithRelations(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<SkillDTO> findAll() {
         return EntityMapper.toSkillDTOList(skillRepository.findAllWithRelations());
     }
 
+    @Transactional(readOnly = true)
     public List<SkillDTO> search(String searchTerm) {
         return EntityMapper.toSkillDTOList(skillRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return skillRepository.existsByCode(code);
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
         return skillRepository.findByCode(code)
                 .map(s -> !s.getId().equals(excludeId))
@@ -124,5 +149,13 @@ public class SkillService {
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Skill name cannot be empty");
         }
+    }
+
+    private void validateCodeUnique(String code, Long currentId) {
+        skillRepository.findByCode(code).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new IllegalArgumentException("Skill code '%s' already exists".formatted(code));
+            }
+        });
     }
 }

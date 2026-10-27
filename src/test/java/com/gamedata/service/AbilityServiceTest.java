@@ -247,7 +247,7 @@ class AbilityServiceTest {
     void findById_shouldReturnAbility() {
         var entity = Ability.builder().id(1L).skill(testSkill).name("Strike").unlockLevel(10).build();
 
-        when(abilityRepository.findById(1L)).thenReturn(Optional.of(entity));
+        when(abilityRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(entity));
 
         var result = abilityService.findById(1L);
 
@@ -257,7 +257,7 @@ class AbilityServiceTest {
 
     @Test
     void findById_withNonExistentId_shouldReturnEmpty() {
-        when(abilityRepository.findById(999L)).thenReturn(Optional.empty());
+        when(abilityRepository.findByIdWithRelations(999L)).thenReturn(Optional.empty());
 
         var result = abilityService.findById(999L);
 

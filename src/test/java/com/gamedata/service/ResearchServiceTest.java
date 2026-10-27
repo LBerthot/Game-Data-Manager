@@ -129,9 +129,13 @@ class ResearchServiceTest {
     }
 
     @Test
-    void delete_shouldCallRepository() {
+    void delete_shouldDetachAndDelete() {
+        var research = Research.builder().id(1L).name("Combat").tier(1).build();
+        when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(research));
+
         researchService.delete(1L);
-        verify(researchRepository).deleteById(1L);
+
+        verify(researchRepository).delete(research);
     }
 
     @Test
@@ -240,13 +244,73 @@ class ResearchServiceTest {
         var inputDto = new ResearchDTO(null, "ADV", "Advanced", 2, "", null, null, Set.of(1L), List.of("Basic"), 0, List.of(), 0.0);
         var savedResearch = Research.builder().id(2L).name("Advanced").tier(2).prerequisites(Set.of(prereq)).build();
 
-        when(researchRepository.findById(1L)).thenReturn(Optional.of(prereq));
+        when(researchRepository.findAllById(Set.of(1L))).thenReturn(List.of(prereq));
         when(researchRepository.save(any(Research.class))).thenReturn(savedResearch);
         when(researchRepository.findByIdWithRelations(2L)).thenReturn(Optional.of(savedResearch));
 
         var result = researchService.create(inputDto);
 
         assertThat(result.prerequisiteIds()).contains(1L);
+    }
+
+    @Test
+    void delete_shouldDetachItemsAndPrerequisites() {
+        var research = Research.builder().id(1L).name("Basic").tier(1).build();
+        var dependent = Research.builder().id(2L).name("Dependent").tier(2).build();
+        var item = com.gamedata.domain.entity.Item.builder().id(10L).name("Sword").build();
+        research.getUnlockedItems().add(item);
+        item.setResearch(research);
+        dependent.getPrerequisites().add(research);
+
+        when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(research));
+        when(researchRepository.findResearchesUnlockedBy(1L)).thenReturn(List.of(dependent));
+
+        researchService.delete(1L);
+
+        assertThat(item.getResearch()).isNull();
+        assertThat(dependent.getPrerequisites()).doesNotContain(research);
+        verify(researchRepository).delete(research);
+    }
+
+    @Test
+    void update_withNonExistentPrerequisite_shouldThrowException() {
+        var research = Research.builder().id(1L).name("Basic").tier(1).build();
+        var inputDto = new ResearchDTO(1L, "RES", "Basic", 1, "", null, null, Set.of(999L), List.of(), 0, List.of(), 0.0);
+
+        when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(research));
+        when(researchRepository.findAllById(Set.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> researchService.update(inputDto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Research not found");
+    }
+
+    @Test
+    void update_withDirectPrerequisiteCycle_shouldThrowException() {
+        var research = Research.builder().id(1L).name("A").tier(1).build();
+        var inputDto = new ResearchDTO(1L, "RES", "A", 1, "", null, null, Set.of(1L), List.of(), 0, List.of(), 0.0);
+
+        when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(research));
+        when(researchRepository.findAllById(Set.of(1L))).thenReturn(List.of(research));
+
+        assertThatThrownBy(() -> researchService.update(inputDto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cycle");
+    }
+
+    @Test
+    void update_withTransitivePrerequisiteCycle_shouldThrowException() {
+        var researchA = Research.builder().id(1L).name("A").tier(1).build();
+        var researchB = Research.builder().id(2L).name("B").tier(1).build();
+        researchB.getPrerequisites().add(researchA);
+        var inputDto = new ResearchDTO(1L, "RES", "A", 1, "", null, null, Set.of(2L), List.of(), 0, List.of(), 0.0);
+
+        when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(researchA));
+        when(researchRepository.findAllById(Set.of(2L))).thenReturn(List.of(researchB));
+
+        assertThatThrownBy(() -> researchService.update(inputDto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cycle");
     }
 
     @Test

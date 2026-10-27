@@ -231,6 +231,31 @@
                 </executions>
             </plugin>
 
+            <!-- Stage only the shaded jar so target/dist is not bundled into itself -->
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>stage-jpackage-input</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.build.directory}</directory>
+                                    <includes>
+                                        <include>${project.build.finalName}.jar</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <!-- JPackage for .exe -->
             <plugin>
                 <groupId>org.panteleyev</groupId>
@@ -240,6 +265,7 @@
                     <name>GameDataManager</name>
                     <appVersion>1.0.0</appVersion>
                     <vendor>Game Data Manager</vendor>
+                    <input>${project.build.directory}/jpackage-input</input>
                     <destination>target/dist</destination>
                     <module>com.gamedata/com.gamedata.GameDataManagerLauncher</module>
                     <runtimeImage>target/jre</runtimeImage>

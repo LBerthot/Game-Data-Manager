@@ -22,6 +22,10 @@ public interface SkillActionRepository extends JpaRepository<SkillAction, Long> 
     @Query("SELECT COUNT(DISTINCT d.skillAction.id) FROM ActionCharacteristicDistribution d WHERE d.characteristic.id = :characteristicId")
     long countActionsByCharacteristicId(@Param("characteristicId") Long characteristicId);
 
+    /** @return rows of (characteristicId, distinct action count) */
+    @Query("SELECT d.characteristic.id, COUNT(DISTINCT d.skillAction.id) FROM ActionCharacteristicDistribution d GROUP BY d.characteristic.id")
+    List<Object[]> countActionsPerCharacteristic();
+
     boolean existsByCode(String code);
 
     Optional<SkillAction> findByCode(String code);

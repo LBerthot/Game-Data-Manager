@@ -1,12 +1,21 @@
 package com.gamedata.domain.mapper;
 
+import com.gamedata.domain.GameplayWeights;
 import com.gamedata.domain.dto.*;
 import com.gamedata.domain.entity.*;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+/**
+ * Entity → DTO conversion.
+ * Mapping must run inside an open persistence context (service methods are
+ * {@code @Transactional(readOnly = true)}): lazy relations are loaded on demand
+ * rather than silently reported as empty. Missing fetch joins surface as real
+ * exceptions instead of wrong zeroes.
+ */
 public final class EntityMapper {
     private EntityMapper() {
     }
@@ -23,28 +32,24 @@ public final class EntityMapper {
                 .color(Objects.requireNonNullElse(skill.getColor(), "#3498db"))
                 .category(skill.getCategory() != null ? skill.getCategory().name() : null)
                 .characteristicLinks(mapCharacteristicLinks(skill))
-                .abilityCount(safeLazySize(skill::getAbilities))
-                .actionCount(safeLazySize(skill::getActions))
+                .abilityCount(collectionSize(skill::getAbilities))
+                .actionCount(collectionSize(skill::getActions))
                 .build();
     }
 
     private static List<SkillCharacteristicLinkDTO> mapCharacteristicLinks(Skill skill) {
-        try {
-            var links = skill.getCharacteristicLinks();
-            if (links == null) return List.of();
-            return links.stream().map(link -> {
-                var charac = link.getCharacteristic();
-                return SkillCharacteristicLinkDTO.builder()
-                        .id(link.getId())
-                        .characteristicId(charac != null ? charac.getId() : null)
-                        .characteristicCode(charac != null ? charac.getCode() : "")
-                        .characteristicName(charac != null ? charac.getName() : "")
-                        .weight(link.getWeight())
-                        .build();
-            }).toList();
-        } catch (Exception _) {
-            return List.of();
-        }
+        var links = skill.getCharacteristicLinks();
+        if (links == null) return List.of();
+        return links.stream().map(link -> {
+            var charac = link.getCharacteristic();
+            return SkillCharacteristicLinkDTO.builder()
+                    .id(link.getId())
+                    .characteristicId(charac != null ? charac.getId() : null)
+                    .characteristicCode(charac != null ? charac.getCode() : "")
+                    .characteristicName(charac != null ? charac.getName() : "")
+                    .weight(link.getWeight())
+                    .build();
+        }).toList();
     }
 
     public static List<SkillDTO> toSkillDTOList(List<Skill> skills) {
@@ -64,7 +69,7 @@ public final class EntityMapper {
                 .weight(resourceType.getWeight())
                 .inflammability(resourceType.getInflammability())
                 .decayRate(resourceType.getDecayRate())
-                .materialCount(safeLazySize(resourceType::getMaterials))
+                .materialCount(collectionSize(resourceType::getMaterials))
                 .build();
     }
 
@@ -96,10 +101,10 @@ public final class EntityMapper {
     public static ItemDTO toDTO(Item item) {
         if (item == null) return null;
 
-        var materialIds = safeLazyIds(item::getMaterials, Material::getId);
-        var materialNames = safeLazyNames(item::getMaterials, Material::getName);
-        var rtIds = safeLazyIds(item::getResourceTypes, ResourceType::getId);
-        var rtNames = safeLazyNames(item::getResourceTypes, ResourceType::getName);
+        var materialIds = associationIds(item::getMaterials, Material::getId);
+        var materialNames = associationNames(item::getMaterials, Material::getName);
+        var rtIds = associationIds(item::getResourceTypes, ResourceType::getId);
+        var rtNames = associationNames(item::getResourceTypes, ResourceType::getName);
         var research = item.getResearch();
 
         return ItemDTO.builder()
@@ -127,10 +132,10 @@ public final class EntityMapper {
     public static ResearchDTO toDTO(Research research) {
         if (research == null) return null;
 
-        var unlockedNames = safeLazyNames(research::getUnlockedItems, Item::getName);
-        var unlockedCount = safeLazySize(research::getUnlockedItems);
-        var prereqIds = safeLazyIds(research::getPrerequisites, Research::getId);
-        var prereqNames = safeLazyNames(research::getPrerequisites, Research::getName);
+        var unlockedNames = associationNames(research::getUnlockedItems, Item::getName);
+        var unlockedCount = collectionSize(research::getUnlockedItems);
+        var prereqIds = associationIds(research::getPrerequisites, Research::getId);
+        var prereqNames = associationNames(research::getPrerequisites, Research::getName);
         var skill = research.getSkill();
 
         return ResearchDTO.builder()
@@ -145,7 +150,7 @@ public final class EntityMapper {
                 .prerequisiteNames(prereqNames)
                 .unlockedItemCount(unlockedCount)
                 .unlockedItemNames(unlockedNames)
-                .gameplayWeight(research.getGameplayWeight())
+                .gameplayWeight(GameplayWeights.of(unlockedCount, collectionSize(research::getUnlockedBy)))
                 .build();
     }
 
@@ -173,21 +178,17 @@ public final class EntityMapper {
     }
 
     private static List<ActionCharacteristicDistributionDTO> mapDistributions(SkillAction action) {
-        try {
-            var dists = action.getDistributions();
-            if (dists == null) return List.of();
-            return dists.stream().map(d -> {
-                var charac = d.getCharacteristic();
-                return ActionCharacteristicDistributionDTO.builder()
-                        .id(d.getId())
-                        .characteristicId(charac != null ? charac.getId() : null)
-                        .characteristicCode(charac != null ? charac.getCode() : "")
-                        .percentage(d.getPercentage())
-                        .build();
-            }).toList();
-        } catch (Exception _) {
-            return List.of();
-        }
+        var dists = action.getDistributions();
+        if (dists == null) return List.of();
+        return dists.stream().map(d -> {
+            var charac = d.getCharacteristic();
+            return ActionCharacteristicDistributionDTO.builder()
+                    .id(d.getId())
+                    .characteristicId(charac != null ? charac.getId() : null)
+                    .characteristicCode(charac != null ? charac.getCode() : "")
+                    .percentage(d.getPercentage())
+                    .build();
+        }).toList();
     }
 
     public static List<SkillActionDTO> toSkillActionDTOList(List<SkillAction> actions) {
@@ -221,6 +222,14 @@ public final class EntityMapper {
     // --- Characteristic ---
 
     public static CharacteristicDTO toDTO(Characteristic characteristic) {
+        return toDTO(characteristic, 0, 0);
+    }
+
+    /**
+     * Action/ability counts are query-derived and must be supplied by the service
+     * (grouped count queries); the linked-skill count comes from the fetched relation.
+     */
+    public static CharacteristicDTO toDTO(Characteristic characteristic, int linkedActionCount, int linkedAbilityCount) {
         if (characteristic == null) return null;
         return CharacteristicDTO.builder()
                 .id(characteristic.getId())
@@ -228,14 +237,10 @@ public final class EntityMapper {
                 .name(characteristic.getName())
                 .description(characteristic.getDescription())
                 .color(Objects.requireNonNullElse(characteristic.getColor(), "#e74c3c"))
-                .linkedSkillCount(safeLazySize(characteristic::getLinkedSkills))
-                .linkedActionCount(0)
-                .linkedAbilityCount(0)
+                .linkedSkillCount(collectionSize(characteristic::getLinkedSkills))
+                .linkedActionCount(linkedActionCount)
+                .linkedAbilityCount(linkedAbilityCount)
                 .build();
-    }
-
-    public static List<CharacteristicDTO> toCharacteristicDTOList(List<Characteristic> characteristics) {
-        return mapList(characteristics, EntityMapper::toDTO);
     }
 
     // --- Utility helpers ---
@@ -244,36 +249,20 @@ public final class EntityMapper {
         return source.stream().map(mapper).toList();
     }
 
-    private static <T> int safeLazySize(java.util.function.Supplier<? extends Collection<T>> supplier) {
-        try {
-            var collection = supplier.get();
-            return collection != null ? collection.size() : 0;
-        } catch (Exception _) {
-            return 0;
-        }
+    private static <T> int collectionSize(Supplier<? extends Collection<T>> supplier) {
+        var collection = supplier.get();
+        return collection != null ? collection.size() : 0;
     }
 
-    private static <T> Set<Long> safeLazyIds(
-            java.util.function.Supplier<? extends Collection<T>> supplier,
-            Function<T, Long> idExtractor) {
-        try {
-            var collection = supplier.get();
-            if (collection == null) return Set.of();
-            return collection.stream().map(idExtractor).collect(Collectors.toSet());
-        } catch (Exception _) {
-            return Set.of();
-        }
+    private static <T> Set<Long> associationIds(Supplier<? extends Collection<T>> supplier, Function<T, Long> idExtractor) {
+        var collection = supplier.get();
+        if (collection == null) return Set.of();
+        return collection.stream().map(idExtractor).collect(Collectors.toSet());
     }
 
-    private static <T> List<String> safeLazyNames(
-            java.util.function.Supplier<? extends Collection<T>> supplier,
-            Function<T, String> nameExtractor) {
-        try {
-            var collection = supplier.get();
-            if (collection == null) return List.of();
-            return collection.stream().map(nameExtractor).toList();
-        } catch (Exception _) {
-            return List.of();
-        }
+    private static <T> List<String> associationNames(Supplier<? extends Collection<T>> supplier, Function<T, String> nameExtractor) {
+        var collection = supplier.get();
+        if (collection == null) return List.of();
+        return collection.stream().map(nameExtractor).toList();
     }
 }

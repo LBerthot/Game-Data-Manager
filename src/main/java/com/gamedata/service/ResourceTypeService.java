@@ -22,6 +22,7 @@ public class ResourceTypeService {
     public ResourceTypeDTO create(ResourceTypeDTO dto) {
         log.info("Creating resource type: {}", dto.name());
         validateResourceType(dto);
+        validateCodeUnique(dto.code(), null);
 
         var resourceType = ResourceType.builder()
                 .code(dto.code())
@@ -40,8 +41,9 @@ public class ResourceTypeService {
     public ResourceTypeDTO update(ResourceTypeDTO dto) {
         log.info("Updating resource type: {}", dto.id());
         validateResourceType(dto);
+        validateCodeUnique(dto.code(), dto.id());
 
-        var resourceType = resourceTypeRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Resource type not found: ".concat(dto.id().toString())));
+        var resourceType = resourceTypeRepository.findByIdWithMaterials(dto.id()).orElseThrow(() -> new IllegalArgumentException("Resource type not found: %d".formatted(dto.id())));
 
         resourceType.setCode(dto.code());
         resourceType.setName(dto.name());
@@ -57,25 +59,35 @@ public class ResourceTypeService {
     @Transactional
     public void delete(Long id) {
         log.info("Deleting resource type: {}", id);
-        resourceTypeRepository.deleteById(id);
+        var resourceType = resourceTypeRepository.findByIdWithMaterials(id).orElseThrow(() -> new IllegalArgumentException("Resource type not found: %d".formatted(id)));
+
+        // Unlink materials instead of cascading the delete into them.
+        resourceType.getMaterials().forEach(material -> material.setResourceType(null));
+
+        resourceTypeRepository.delete(resourceType);
     }
 
+    @Transactional(readOnly = true)
     public Optional<ResourceTypeDTO> findById(Long id) {
-        return resourceTypeRepository.findById(id).map(EntityMapper::toDTO);
+        return resourceTypeRepository.findByIdWithMaterials(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<ResourceTypeDTO> findAll() {
         return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findAllWithMaterials());
     }
 
+    @Transactional(readOnly = true)
     public List<ResourceTypeDTO> search(String searchTerm) {
         return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return resourceTypeRepository.existsByCode(code);
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
         return resourceTypeRepository.findByCode(code)
                 .map(rt -> !rt.getId().equals(excludeId))
@@ -89,5 +101,13 @@ public class ResourceTypeService {
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Resource type name cannot be empty");
         }
+    }
+
+    private void validateCodeUnique(String code, Long currentId) {
+        resourceTypeRepository.findByCode(code).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new IllegalArgumentException("Resource type code '%s' already exists".formatted(code));
+            }
+        });
     }
 }

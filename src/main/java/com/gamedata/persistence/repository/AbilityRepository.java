@@ -10,20 +10,19 @@ import java.util.Optional;
 
 public interface AbilityRepository extends JpaRepository<Ability, Long> {
 
-    List<Ability> findBySkillIdOrderByUnlockLevel(Long skillId);
-
     @Query("SELECT a FROM Ability a LEFT JOIN FETCH a.skill LEFT JOIN FETCH a.characteristic ORDER BY a.code")
     List<Ability> findAllWithSkill();
 
     @Query("SELECT a FROM Ability a LEFT JOIN FETCH a.skill LEFT JOIN FETCH a.characteristic WHERE a.skill.id = :skillId ORDER BY a.unlockLevel")
     List<Ability> findBySkillIdWithSkill(@Param("skillId") Long skillId);
 
-    @Query("SELECT a FROM Ability a LEFT JOIN FETCH a.skill LEFT JOIN FETCH a.characteristic WHERE a.characteristic.id = :characteristicId ORDER BY a.unlockLevel")
-    List<Ability> findByCharacteristicIdWithSkill(@Param("characteristicId") Long characteristicId);
+    @Query("SELECT a FROM Ability a LEFT JOIN FETCH a.skill LEFT JOIN FETCH a.characteristic WHERE a.id = :id")
+    Optional<Ability> findByIdWithRelations(@Param("id") Long id);
+
+    @Query("SELECT a.characteristic.id, COUNT(a.id) FROM Ability a WHERE a.characteristic IS NOT NULL GROUP BY a.characteristic.id")
+    List<Object[]> countPerCharacteristic();
 
     long countBySkillId(Long skillId);
-
-    long countByCharacteristicId(Long characteristicId);
 
     boolean existsByCode(String code);
 

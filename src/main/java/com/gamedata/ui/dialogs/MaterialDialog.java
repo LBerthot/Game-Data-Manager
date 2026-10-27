@@ -4,29 +4,26 @@ import com.gamedata.config.SpringContext;
 import com.gamedata.domain.dto.MaterialDTO;
 import com.gamedata.domain.dto.ResourceTypeDTO;
 import com.gamedata.service.MaterialService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.util.StringConverter;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MaterialDialog extends Dialog<MaterialDTO> {
 
-    private final MaterialService materialService;
     private final TextField codeField;
     private final TextField nameField;
     private final Spinner<Integer> tierSpinner;
     private final ComboBox<ResourceTypeDTO> resourceTypeCombo;
-    private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private CodeUniquenessChecker codeChecker;
     private final Long existingId;
 
     public MaterialDialog(MaterialDTO existing, List<ResourceTypeDTO> resourceTypes) {
         this.existingId = existing != null ? existing.id() : null;
-        this.materialService = SpringContext.getBean(MaterialService.class);
+        MaterialService materialService = SpringContext.getBean(MaterialService.class);
 
         setTitle(existing == null ? "Add Material" : "Edit Material");
         setHeaderText(existing == null ? "Create a new material" : "Edit: ".concat(existing.name()));
@@ -43,7 +40,7 @@ public class MaterialDialog extends Dialog<MaterialDTO> {
         codeField.setPromptText("Code (e.g. IRON_ORE)");
         codeField.setPrefWidth(200);
 
-        codeErrorLabel = new Label();
+        Label codeErrorLabel = new Label();
         codeErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11px;");
         codeErrorLabel.setMinHeight(18);
 
@@ -102,12 +99,13 @@ public class MaterialDialog extends Dialog<MaterialDTO> {
             saveButton.setDisable(
                     code == null || code.trim().isEmpty() ||
                     name == null || name.trim().isEmpty() ||
-                    codeExists.get()
+                    codeChecker.isTaken()
             );
         };
+        codeChecker = new CodeUniquenessChecker(materialService::existsByCode, existingId, codeErrorLabel, updateSaveState);
         codeField.textProperty().addListener((_, _, newVal) -> {
             updateSaveState.run();
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> updateSaveState.run());
         updateSaveState.run();
@@ -126,35 +124,5 @@ public class MaterialDialog extends Dialog<MaterialDTO> {
             }
             return null;
         });
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().isEmpty()) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> saveButton.setDisable(
-                    codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                    nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                    codeExists.get()
-            ));
-            return;
-        }
-        String trimmedCode = code.trim();
-        new Thread(() -> {
-            boolean exists = materialService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                saveButton.setDisable(
-                        codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                        nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                        codeExists.get()
-                );
-            });
-        }).start();
     }
 }

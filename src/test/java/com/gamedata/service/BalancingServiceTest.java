@@ -49,9 +49,7 @@ class BalancingServiceTest {
                 5, List.of("Item1", "Item2", "Item3", "Item4", "Item5"), 0.0
         );
         // Child research that has research 1L as a prerequisite
-        ResearchDTO childResearch = new ResearchDTO(
-                2L, "CHILD", "Child", 4, "", null, "", Set.of(1L), List.of(), 0, List.of(), 0.0
-        );
+        ResearchDTO childResearch = new ResearchDTO(2L, "CHILD", "Child", 4, "", null, "", Set.of(1L), List.of(), 0, List.of(), 0.0);
         List<ResearchDTO> allResearches = List.of(research, childResearch);
 
         double weight = balancingService.calculateGameplayWeight(research, allResearches);
@@ -111,14 +109,9 @@ class BalancingServiceTest {
 
     @Test
     void findOverpoweredResearches_shouldReturnResearchesAboveThreshold() {
-        ResearchDTO normalResearch = new ResearchDTO(
-                1L, "NORMAL", "Normal", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0
-        );
+        ResearchDTO normalResearch = new ResearchDTO(1L, "NORMAL", "Normal", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0);
         // Research with 20 items = 60 weight (20 * 3)
-        ResearchDTO overpoweredResearch = new ResearchDTO(
-                2L, "OVERPOWERED", "Overpowered", 6, "", null, "", Set.of(), List.of(),
-                20, List.of(), 0.0
-        );
+        ResearchDTO overpoweredResearch = new ResearchDTO(2L, "OVERPOWERED", "Overpowered", 6, "", null, "", Set.of(), List.of(), 20, List.of(), 0.0);
 
         when(researchService.findAll()).thenReturn(List.of(normalResearch, overpoweredResearch));
 
@@ -130,42 +123,31 @@ class BalancingServiceTest {
 
     @Test
     void analyzeBalance_shouldDetectIsolatedResearches() {
-        ResearchDTO isolatedResearch = new ResearchDTO(
-                1L, "ISOLATED", "Isolated", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0
-        );
+        ResearchDTO isolatedResearch = new ResearchDTO(1L, "ISOLATED", "Isolated", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0);
 
         when(researchService.findAll()).thenReturn(List.of(isolatedResearch));
-        when(researchService.findIsolatedResearches()).thenReturn(List.of(isolatedResearch));
-        when(itemService.findItemsWithoutResearch()).thenReturn(List.of());
         when(skillService.findAll()).thenReturn(List.of());
         when(characteristicService.findAll()).thenReturn(List.of());
         when(skillActionService.findAll()).thenReturn(List.of());
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(issue ->
-                issue.type() == BalancingService.BalanceIssueType.ISOLATED_RESEARCH &&
-                        issue.message().contains("Isolated"));
+        assertThat(issues).anyMatch(issue -> issue.type() == BalancingService.BalanceIssueType.ISOLATED_RESEARCH && issue.message().contains("Isolated"));
     }
 
     @Test
     void analyzeBalance_shouldDetectOrphanItems() {
-        ItemDTO orphanItem = new ItemDTO(
-                1L, "ORPHAN_SWORD", "Orphan Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, ""
-        );
+        ItemDTO orphanItem = new ItemDTO(1L, "ORPHAN_SWORD", "Orphan Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, "");
 
         when(researchService.findAll()).thenReturn(List.of());
-        when(researchService.findIsolatedResearches()).thenReturn(List.of());
-        when(itemService.findItemsWithoutResearch()).thenReturn(List.of(orphanItem));
+        when(itemService.findAll()).thenReturn(List.of(orphanItem));
         when(skillService.findAll()).thenReturn(List.of());
         when(characteristicService.findAll()).thenReturn(List.of());
         when(skillActionService.findAll()).thenReturn(List.of());
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(issue ->
-                issue.type() == BalancingService.BalanceIssueType.ORPHAN_ITEM &&
-                        issue.message().contains("Orphan Sword"));
+        assertThat(issues).anyMatch(issue -> issue.type() == BalancingService.BalanceIssueType.ORPHAN_ITEM && issue.message().contains("Orphan Sword"));
     }
 
     @Test
@@ -177,8 +159,6 @@ class BalancingServiceTest {
 
         when(researchService.findAll()).thenReturn(List.of(research1, research2));
         when(itemService.findAll()).thenReturn(List.of(item1, item2));
-        when(researchService.findIsolatedResearches()).thenReturn(List.of());
-        when(itemService.findItemsWithoutResearch()).thenReturn(List.of());
         when(skillService.findAll()).thenReturn(List.of());
         when(characteristicService.findAll()).thenReturn(List.of());
         when(abilityService.findAll()).thenReturn(List.of());
@@ -196,23 +176,15 @@ class BalancingServiceTest {
     void getStatistics_shouldIncludeNewEntityCounts() {
         when(researchService.findAll()).thenReturn(List.of());
         when(itemService.findAll()).thenReturn(List.of());
-        when(researchService.findIsolatedResearches()).thenReturn(List.of());
-        when(itemService.findItemsWithoutResearch()).thenReturn(List.of());
-        when(skillService.findAll()).thenReturn(List.of(
-                SkillDTO.builder().id(1L).name("S1").build(),
-                SkillDTO.builder().id(2L).name("S2").build()
-        ));
-        when(characteristicService.findAll()).thenReturn(List.of(
-                CharacteristicDTO.builder().id(1L).code("FOR").name("Force").build()
+        when(skillService.findAll()).thenReturn(List.of(SkillDTO.builder().id(1L).name("S1").build(), SkillDTO.builder().id(2L).name("S2").build()));
+        when(characteristicService.findAll()).thenReturn(List.of(CharacteristicDTO.builder().id(1L).code("FOR").name("Force").build()
         ));
         when(abilityService.findAll()).thenReturn(List.of(
                 AbilityDTO.builder().id(1L).skillId(1L).name("A1").unlockLevel(10).build(),
                 AbilityDTO.builder().id(2L).skillId(1L).name("A2").unlockLevel(20).build(),
                 AbilityDTO.builder().id(3L).skillId(2L).name("A3").unlockLevel(10).build()
         ));
-        when(skillActionService.findAll()).thenReturn(List.of(
-                SkillActionDTO.builder().id(1L).skillId(1L).name("Act1").distributions(List.of()).build()
-        ));
+        when(skillActionService.findAll()).thenReturn(List.of(SkillActionDTO.builder().id(1L).skillId(1L).name("Act1").distributions(List.of()).build()));
 
         var stats = balancingService.getStatistics();
 
@@ -226,9 +198,7 @@ class BalancingServiceTest {
 
     private void stubAnalyzeBalanceDefaults() {
         when(researchService.findAll()).thenReturn(List.of());
-        when(researchService.findIsolatedResearches()).thenReturn(List.of());
         when(itemService.findAll()).thenReturn(List.of());
-        when(itemService.findItemsWithoutResearch()).thenReturn(List.of());
         when(skillService.findAll()).thenReturn(List.of());
         when(characteristicService.findAll()).thenReturn(List.of());
         when(abilityService.findAll()).thenReturn(List.of());
@@ -240,43 +210,35 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectSkillWithoutCharacteristics() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of()).abilityCount(1).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of()).abilityCount(1).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS && i.message().contains("Combat"));
     }
 
     @Test
     void analyzeBalance_shouldDetectSkillWithNullCharacteristicLinks() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Magic").category("MAGIC")
-                .characteristicLinks(null).abilityCount(1).build();
+        var skill = SkillDTO.builder().id(1L).name("Magic").category("MAGIC").characteristicLinks(null).abilityCount(1).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS &&
-                        i.message().contains("Magic"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS && i.message().contains("Magic"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagSkillWithCharacteristics() {
         stubAnalyzeBalanceDefaults();
         var link = SkillCharacteristicLinkDTO.builder().characteristicId(1L).characteristicCode("FOR").weight(100.0).build();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of(link)).abilityCount(1).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of(link)).abilityCount(1).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_CHARACTERISTICS);
     }
 
     // --- SKILL_NO_CATEGORY ---
@@ -284,28 +246,23 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectSkillWithoutCategory() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category(null)
-                .characteristicLinks(List.of()).abilityCount(1).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category(null).characteristicLinks(List.of()).abilityCount(1).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_CATEGORY &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_CATEGORY && i.message().contains("Combat"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagSkillWithCategory() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of()).abilityCount(1).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of()).abilityCount(1).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_CATEGORY);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_CATEGORY);
     }
 
     // --- SKILL_NO_ABILITIES ---
@@ -313,28 +270,23 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectSkillWithoutAbilities() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of()).abilityCount(0).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of()).abilityCount(0).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_ABILITIES &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_ABILITIES && i.message().contains("Combat"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagSkillWithAbilities() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of()).abilityCount(5).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of()).abilityCount(5).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_ABILITIES);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_ABILITIES);
     }
 
     // --- SKILL_NO_ACTIONS ---
@@ -348,27 +300,20 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_ACTIONS &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_ACTIONS && i.message().contains("Combat"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagSkillWithActions() {
         stubAnalyzeBalanceDefaults();
-        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT")
-                .characteristicLinks(List.of()).abilityCount(1).build();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(List.of(
-                        new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0)
-                )).build();
+        var skill = SkillDTO.builder().id(1L).name("Combat").category("COMBAT").characteristicLinks(List.of()).abilityCount(1).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(List.of(new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0))).build();
         when(skillService.findAll()).thenReturn(List.of(skill));
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_NO_ACTIONS);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_NO_ACTIONS);
     }
 
     // --- UNUSED_CHARACTERISTIC ---
@@ -382,9 +327,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC &&
-                        i.message().contains("Force") && i.message().contains("FOR"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC && i.message().contains("Force") && i.message().contains("FOR"));
     }
 
     @Test
@@ -398,8 +341,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC);
     }
 
     @Test
@@ -414,12 +356,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC &&
-                        i.message().contains("Agility"));
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC &&
-                        i.message().contains("Force"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC && i.message().contains("Agility"));
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.UNUSED_CHARACTERISTIC && i.message().contains("Force"));
     }
 
     // --- ACTION_NO_DISTRIBUTION ---
@@ -427,29 +365,23 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectActionWithNoDistribution() {
         stubAnalyzeBalanceDefaults();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(List.of()).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(List.of()).build();
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION &&
-                        i.message().contains("Slash"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION && i.message().contains("Slash"));
     }
 
     @Test
     void analyzeBalance_shouldDetectActionWithNullDistribution() {
         stubAnalyzeBalanceDefaults();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(null).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(null).build();
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION &&
-                        i.message().contains("Slash"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION && i.message().contains("Slash"));
     }
 
     // --- ACTION_DISTRIBUTION_INVALID ---
@@ -466,9 +398,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID &&
-                        i.message().contains("Slash"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID && i.message().contains("Slash"));
     }
 
     @Test
@@ -483,9 +413,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID &&
-                        i.message().contains("Slash"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID && i.message().contains("Slash"));
     }
 
     @Test
@@ -500,10 +428,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_NO_DISTRIBUTION);
     }
 
     @Test
@@ -518,33 +444,24 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID);
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_INVALID);
     }
 
     @Test
     void analyzeBalance_shouldDetectItemNoMaterials() {
         stubAnalyzeBalanceDefaults();
-        ItemDTO item = new ItemDTO(
-                1L, "NOMAT", "NoMatItem", "Weapon", 1, "",
-                Set.of(), List.of(), Set.of(), List.of(), null, ""
-        );
+        ItemDTO item = new ItemDTO(1L, "NOMAT", "NoMatItem", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, "");
         when(itemService.findAll()).thenReturn(List.of(item));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ITEM_NO_MATERIALS &&
-                        i.message().contains("NoMatItem"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ITEM_NO_MATERIALS && i.message().contains("NoMatItem"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagItemWithMaterials() {
         stubAnalyzeBalanceDefaults();
-        ItemDTO item = new ItemDTO(
-                1L, "WITHMAT", "WithMatItem", "Weapon", 1, "",
-                Set.of(1L, 2L), List.of(), Set.of(), List.of(), null, ""
-        );
+        ItemDTO item = new ItemDTO(1L, "WITHMAT", "WithMatItem", "Weapon", 1, "", Set.of(1L, 2L), List.of(), Set.of(), List.of(), null, "");
         when(itemService.findAll()).thenReturn(List.of(item));
 
         var issues = balancingService.analyzeBalance();
@@ -555,16 +472,12 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldHandleNullMaterialIds() {
         stubAnalyzeBalanceDefaults();
-        ItemDTO item = new ItemDTO(
-                1L, "NULLMAT", "NullMatItem", "Weapon", 1, "",
-                null, List.of(), Set.of(), List.of(), null, ""
-        );
+        ItemDTO item = new ItemDTO(1L, "NULLMAT", "NullMatItem", "Weapon", 1, "", null, List.of(), Set.of(), List.of(), null, "");
         when(itemService.findAll()).thenReturn(List.of(item));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ITEM_NO_MATERIALS);
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ITEM_NO_MATERIALS);
     }
 
     // --- calculateGameplayWeight single arg ---
@@ -681,9 +594,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_OVERUSED &&
-                        i.message().contains("Force") && i.message().contains("5/5"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_OVERUSED && i.message().contains("Force") && i.message().contains("5/5"));
     }
 
     @Test
@@ -736,9 +647,7 @@ class BalancingServiceTest {
         var issues = balancingService.analyzeBalance();
 
         // Agility is used in only 1 skill -> underused
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_UNDERUSED &&
-                        i.message().contains("Agility"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_UNDERUSED && i.message().contains("Agility"));
     }
 
     @Test
@@ -763,35 +672,29 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectActionNoXp() {
         stubAnalyzeBalanceDefaults();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("WeakAttack").baseXp(0.0).distributions(List.of()).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("WeakAttack").baseXp(0.0).distributions(List.of()).build();
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_NO_XP &&
-                        i.message().contains("WeakAttack"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_NO_XP && i.message().contains("WeakAttack"));
     }
 
     @Test
     void analyzeBalance_shouldDetectActionNullXp() {
         stubAnalyzeBalanceDefaults();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("NoXpAction").baseXp(null).distributions(List.of()).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("NoXpAction").baseXp(null).distributions(List.of()).build();
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_NO_XP);
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_NO_XP);
     }
 
     @Test
     void analyzeBalance_shouldNotFlagActionWithXp() {
         stubAnalyzeBalanceDefaults();
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("StrongAttack").baseXp(100.0).distributions(List.of()).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("StrongAttack").baseXp(100.0).distributions(List.of()).build();
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
@@ -808,17 +711,14 @@ class BalancingServiceTest {
         var skill = SkillDTO.builder().id(1L).name("Combat").characteristicLinks(List.of(link)).build();
 
         var dist = new ActionCharacteristicDistributionDTO(null, 2L, "AGI", 100.0);
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(List.of(dist)).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(List.of(dist)).build();
 
         when(skillService.findAll()).thenReturn(List.of(skill));
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_UNLINKED_CHAR &&
-                        i.message().contains("AGI"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_UNLINKED_CHAR && i.message().contains("AGI"));
     }
 
     @Test
@@ -828,16 +728,14 @@ class BalancingServiceTest {
         var skill = SkillDTO.builder().id(1L).name("Combat").characteristicLinks(List.of(link)).build();
 
         var dist = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0);
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(List.of(dist)).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(List.of(dist)).build();
 
         when(skillService.findAll()).thenReturn(List.of(skill));
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_UNLINKED_CHAR);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_DISTRIBUTION_UNLINKED_CHAR);
     }
 
     // --- SKILL_XP_IMBALANCE ---
@@ -857,20 +755,15 @@ class BalancingServiceTest {
 
         // Same frequency so effective rate ratio = baseXp ratio
         // Need ratio > 10.0 to trigger: 110/10 = 11x > 10.0 threshold
-        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Weak").baseXp(10.0).usageFrequency(3).distributions(List.of()).build();
-        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("Strong").baseXp(110.0).usageFrequency(3).distributions(List.of()).build();
+        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Weak").baseXp(10.0).usageFrequency(3).distributions(List.of()).build();
+        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("Strong").baseXp(110.0).usageFrequency(3).distributions(List.of()).build();
 
         when(skillService.findAll()).thenReturn(List.of(combatSkill, gatheringSkill, craftingSkill, explorationSkill, infraSkill, magicSkill, researchSkill, socialSkill));
         when(skillActionService.findAll()).thenReturn(List.of(action1, action2));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE &&
-                        i.message().contains("Combat") &&
-                        i.message().contains("ratio:"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE && i.message().contains("Combat") && i.message().contains("ratio:"));
     }
 
     @Test
@@ -886,18 +779,15 @@ class BalancingServiceTest {
         var socialSkill = SkillDTO.builder().id(8L).name("Social").category("SOCIAL").build();
 
         // Same frequency, ratio = 50/10 = 5.0 which is NOT > 5.0 so no flag
-        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Weak").baseXp(10.0).usageFrequency(3).distributions(List.of()).build();
-        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("Strong").baseXp(50.0).usageFrequency(3).distributions(List.of()).build();
+        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Weak").baseXp(10.0).usageFrequency(3).distributions(List.of()).build();
+        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("Strong").baseXp(50.0).usageFrequency(3).distributions(List.of()).build();
 
         when(skillService.findAll()).thenReturn(List.of(combatSkill, gatheringSkill, craftingSkill, explorationSkill, infraSkill, magicSkill, researchSkill, socialSkill));
         when(skillActionService.findAll()).thenReturn(List.of(action1, action2));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE);
     }
 
     @Test
@@ -913,18 +803,15 @@ class BalancingServiceTest {
         var socialSkill = SkillDTO.builder().id(8L).name("Social").category("SOCIAL").build();
 
         // Zero XP action filtered out (baseXp > 0 required), only one action left => no imbalance
-        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Zero").baseXp(0.0).usageFrequency(3).distributions(List.of()).build();
-        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("Normal").baseXp(50.0).usageFrequency(3).distributions(List.of()).build();
+        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Zero").baseXp(0.0).usageFrequency(3).distributions(List.of()).build();
+        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("Normal").baseXp(50.0).usageFrequency(3).distributions(List.of()).build();
 
         when(skillService.findAll()).thenReturn(List.of(combatSkill, gatheringSkill, craftingSkill, explorationSkill, infraSkill, magicSkill, researchSkill, socialSkill));
         when(skillActionService.findAll()).thenReturn(List.of(action1, action2));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_IMBALANCE);
     }
 
     // --- CATEGORY_IMBALANCED ---
@@ -944,9 +831,7 @@ class BalancingServiceTest {
         var issues = balancingService.analyzeBalance();
 
         // With 6 skills, avg=3. MAGIC has 1 skill (ratio 3.0 > 2.0 threshold)
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CATEGORY_IMBALANCED &&
-                        i.message().contains("MAGIC") && i.message().contains("1"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CATEGORY_IMBALANCED && i.message().contains("MAGIC") && i.message().contains("1"));
     }
 
     @Test
@@ -969,26 +854,18 @@ class BalancingServiceTest {
     @Test
     void analyzeBalance_shouldDetectResearchNoSkill() {
         stubAnalyzeBalanceDefaults();
-        ResearchDTO research = new ResearchDTO(
-                1L, "NO_SKILL", "NoSkillResearch", 1, "",
-                null, "", Set.of(), List.of(), 0, List.of(), 0.0
-        );
+        ResearchDTO research = new ResearchDTO(1L, "NO_SKILL", "NoSkillResearch", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0);
         when(researchService.findAll()).thenReturn(List.of(research));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.RESEARCH_NO_SKILL &&
-                        i.message().contains("NoSkillResearch"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.RESEARCH_NO_SKILL && i.message().contains("NoSkillResearch"));
     }
 
     @Test
     void analyzeBalance_shouldNotFlagResearchWithSkill() {
         stubAnalyzeBalanceDefaults();
-        ResearchDTO research = new ResearchDTO(
-                1L, "WITH_SKILL", "WithSkillResearch", 1, "",
-                1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0
-        );
+        ResearchDTO research = new ResearchDTO(1L, "WITH_SKILL", "WithSkillResearch", 1, "", 1L, "Combat", Set.of(), List.of(), 0, List.of(), 0.0);
         when(researchService.findAll()).thenReturn(List.of(research));
 
         var issues = balancingService.analyzeBalance();
@@ -996,30 +873,22 @@ class BalancingServiceTest {
         assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.RESEARCH_NO_SKILL);
     }
 
-    // --- calculateGameplayWeight single arg ---
+    // --- calculateGameplayWeight with no child researches ---
 
     @Test
-    void calculateGameplayWeight_singleArg_shouldUseItemsOnly() {
-        ResearchDTO research = new ResearchDTO(
-                1L, "TEST", "Test", 1, "",
-                null, "", Set.of(), List.of(),
-                5, List.of(), 0.0
-        );
+    void calculateGameplayWeight_noChildren_shouldUseItemsOnly() {
+        ResearchDTO research = new ResearchDTO(1L, "TEST", "Test", 1, "", null, "", Set.of(), List.of(), 5, List.of(), 0.0);
 
-        double weight = balancingService.calculateGameplayWeight(research);
+        double weight = balancingService.calculateGameplayWeight(research, List.of());
 
         assertThat(weight).isEqualTo(15.0); // 5 * 3
     }
 
     @Test
-    void calculateGameplayWeight_singleArg_shouldReturnZeroWithNoItems() {
-        ResearchDTO research = new ResearchDTO(
-                1L, "EMPTY", "Empty", 1, "",
-                null, "", Set.of(), List.of(),
-                0, List.of(), 0.0
-        );
+    void calculateGameplayWeight_noChildren_shouldReturnZeroWithNoItems() {
+        ResearchDTO research = new ResearchDTO(1L, "EMPTY", "Empty", 1, "", null, "", Set.of(), List.of(), 0, List.of(), 0.0);
 
-        double weight = balancingService.calculateGameplayWeight(research);
+        double weight = balancingService.calculateGameplayWeight(research, List.of());
 
         assertThat(weight).isEqualTo(0.0);
     }
@@ -1049,9 +918,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH &&
-                        i.message().contains("OP"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH && i.message().contains("OP"));
     }
 
     @Test
@@ -1071,9 +938,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW &&
-                        i.message().contains("Useless"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW && i.message().contains("Useless"));
     }
 
     @Test
@@ -1091,10 +956,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
     }
 
     @Test
@@ -1107,10 +970,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
     }
 
     @Test
@@ -1125,10 +986,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_HIGH);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_RATE_TOO_LOW);
     }
 
     // --- getAvgSkillXpPerSkill ---
@@ -1136,10 +995,8 @@ class BalancingServiceTest {
     @Test
     void getAvgSkillXpPerSkill_shouldReturnFrequencyWeightedXp() {
         // Both actions freq 3 → 180 actions/h
-        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").baseXp(100.0).usageFrequency(3).build();
-        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("Stab").baseXp(200.0).usageFrequency(3).build();
+        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").baseXp(100.0).usageFrequency(3).build();
+        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("Stab").baseXp(200.0).usageFrequency(3).build();
 
         when(skillActionService.findAll()).thenReturn(List.of(action1, action2));
 
@@ -1171,11 +1028,9 @@ class BalancingServiceTest {
     void getActionCountPerCharacteristic_shouldCountActions() {
         var dist1 = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 60.0);
         var dist2 = new ActionCharacteristicDistributionDTO(null, 2L, "AGI", 40.0);
-        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(List.of(dist1, dist2)).build();
+        var action1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(List.of(dist1, dist2)).build();
         var dist3 = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0);
-        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("Stab").distributions(List.of(dist3)).build();
+        var action2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("Stab").distributions(List.of(dist3)).build();
 
         when(skillActionService.findAll()).thenReturn(List.of(action1, action2));
 
@@ -1187,8 +1042,7 @@ class BalancingServiceTest {
 
     @Test
     void getActionCountPerCharacteristic_shouldSkipNullDistributions() {
-        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("Slash").distributions(null).build();
+        var action = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("Slash").distributions(null).build();
 
         when(skillActionService.findAll()).thenReturn(List.of(action));
 
@@ -1275,9 +1129,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS &&
-                        i.message().contains("Combat") && i.message().contains("1 action"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS && i.message().contains("Combat") && i.message().contains("1 action"));
     }
 
     @Test
@@ -1296,8 +1148,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS);
     }
 
     @Test
@@ -1311,8 +1162,7 @@ class BalancingServiceTest {
         var issues = balancingService.analyzeBalance();
 
         // SKILL_NO_ACTIONS handles that case, not SKILL_TOO_FEW_ACTIONS
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_TOO_FEW_ACTIONS);
     }
 
     // --- SKILL_XP_PROGRESSION_FAST / SLOW ---
@@ -1337,9 +1187,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST && i.message().contains("Combat"));
     }
 
     @Test
@@ -1358,9 +1206,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW &&
-                        i.message().contains("Combat"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW && i.message().contains("Combat"));
     }
 
     @Test
@@ -1383,10 +1229,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW);
     }
 
     @Test
@@ -1401,10 +1245,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_FAST);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.SKILL_XP_PROGRESSION_SLOW);
     }
 
     // --- CHARACTERISTIC_TOO_FEW_ACTIONS ---
@@ -1422,9 +1264,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS &&
-                        i.message().contains("FOR") && i.message().contains("1 action"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS && i.message().contains("FOR") && i.message().contains("1 action"));
     }
 
     @Test
@@ -1434,20 +1274,16 @@ class BalancingServiceTest {
         var dist1 = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0);
         var dist2 = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0);
         var dist3 = new ActionCharacteristicDistributionDTO(null, 1L, "FOR", 100.0);
-        var a1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat")
-                .name("A1").distributions(List.of(dist1)).build();
-        var a2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat")
-                .name("A2").distributions(List.of(dist2)).build();
-        var a3 = SkillActionDTO.builder().id(3L).skillId(1L).skillName("Combat")
-                .name("A3").distributions(List.of(dist3)).build();
+        var a1 = SkillActionDTO.builder().id(1L).skillId(1L).skillName("Combat").name("A1").distributions(List.of(dist1)).build();
+        var a2 = SkillActionDTO.builder().id(2L).skillId(1L).skillName("Combat").name("A2").distributions(List.of(dist2)).build();
+        var a3 = SkillActionDTO.builder().id(3L).skillId(1L).skillName("Combat").name("A3").distributions(List.of(dist3)).build();
 
         when(characteristicService.findAll()).thenReturn(List.of(c));
         when(skillActionService.findAll()).thenReturn(List.of(a1, a2, a3));
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_TOO_FEW_ACTIONS);
     }
 
     // --- CHARACTERISTIC_XP_PROGRESSION_FAST / SLOW ---
@@ -1473,9 +1309,7 @@ class BalancingServiceTest {
 
             var issues = balancingService.analyzeBalance();
 
-            assertThat(issues).anyMatch(i ->
-                    i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST &&
-                            i.message().contains("Force"));
+            assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST && i.message().contains("Force"));
         }
 
         @Test
@@ -1495,9 +1329,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW &&
-                        i.message().contains("Force"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW && i.message().contains("Force"));
     }
 
     @Test
@@ -1521,10 +1353,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW);
     }
 
     @Test
@@ -1540,10 +1370,8 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST);
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_FAST);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.CHARACTERISTIC_XP_PROGRESSION_SLOW);
     }
 
     // --- weightedAverageXpRate ---
@@ -1582,8 +1410,7 @@ class BalancingServiceTest {
                 new double[]{1000.0, 3.0},
                 new double[]{1000.0, 3.0},
                 new double[]{1000.0, 3.0});
-        assertThat(BalancingService.weightedAverageXpRate(onePair))
-                .isEqualTo(BalancingService.weightedAverageXpRate(threePairs));
+        assertThat(BalancingService.weightedAverageXpRate(onePair)).isEqualTo(BalancingService.weightedAverageXpRate(threePairs));
     }
 
     // --- avgXpAcrossTiers ---
@@ -1645,9 +1472,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).anyMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY &&
-                        i.message().contains("OP_Block_Place"));
+        assertThat(issues).anyMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY && i.message().contains("OP_Block_Place"));
     }
 
     @Test
@@ -1661,8 +1486,7 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY);
     }
 
     @Test
@@ -1679,7 +1503,6 @@ class BalancingServiceTest {
 
         var issues = balancingService.analyzeBalance();
 
-        assertThat(issues).noneMatch(i ->
-                i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY);
+        assertThat(issues).noneMatch(i -> i.type() == BalancingService.BalanceIssueType.ACTION_XP_TOO_HIGH_FOR_FREQUENCY);
     }
 }

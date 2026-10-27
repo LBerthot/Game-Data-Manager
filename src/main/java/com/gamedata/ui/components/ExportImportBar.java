@@ -16,9 +16,11 @@ import java.io.File;
 public class ExportImportBar extends MenuBar {
     public static final String EXPORT_FAILED = "Export failed";
     private final ExportImportService exportImportService;
+    private final Runnable onDataChanged;
 
-    public ExportImportBar() {
+    public ExportImportBar(Runnable onDataChanged) {
         this.exportImportService = SpringContext.getBean(ExportImportService.class);
+        this.onDataChanged = onDataChanged;
 
         Menu fileMenu = new Menu("File");
 
@@ -63,6 +65,7 @@ public class ExportImportBar extends MenuBar {
             try {
                 exportImportService.importFromJson(file.toPath());
                 showSuccess("Import successful", "Data imported from ".concat(file.getName()));
+                onDataChanged.run();
             } catch (Exception ex) {
                 log.error("Import failed", ex);
                 showError("Import failed", ex.getMessage());

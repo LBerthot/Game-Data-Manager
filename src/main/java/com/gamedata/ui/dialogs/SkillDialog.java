@@ -7,7 +7,7 @@ import com.gamedata.domain.dto.SkillDTO;
 import com.gamedata.domain.entity.SkillCategory;
 import com.gamedata.service.CharacteristicService;
 import com.gamedata.service.SkillService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -22,7 +22,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SkillDialog extends Dialog<SkillDTO> {
 
@@ -34,7 +33,7 @@ public class SkillDialog extends Dialog<SkillDTO> {
     private final ComboBox<SkillCategory> categoryCombo;
     private final ObservableList<SkillCharacteristicLinkDTO> linkData;
     private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private CodeUniquenessChecker codeChecker;
     private final Long existingId;
 
     public SkillDialog(SkillDTO existing) {
@@ -134,12 +133,13 @@ public class SkillDialog extends Dialog<SkillDTO> {
             saveButton.setDisable(
                     code == null || code.trim().isEmpty() ||
                     name == null || name.trim().isEmpty() ||
-                    codeExists.get()
+                    codeChecker.isTaken()
             );
         };
+        codeChecker = new CodeUniquenessChecker(skillService::existsByCode, existingId, codeErrorLabel, updateSaveState);
         codeField.textProperty().addListener((_, _, newVal) -> {
             updateSaveState.run();
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> updateSaveState.run());
         updateSaveState.run();
@@ -255,35 +255,5 @@ public class SkillDialog extends Dialog<SkillDTO> {
                     .build());
         });
         return addBtn;
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().isEmpty()) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> saveButton.setDisable(
-                    codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                    nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                    codeExists.get()
-            ));
-            return;
-        }
-        String trimmedCode = code.trim();
-        new Thread(() -> {
-            boolean exists = skillService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                saveButton.setDisable(
-                        codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                        nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                        codeExists.get()
-                );
-            });
-        }).start();
     }
 }

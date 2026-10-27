@@ -1,5 +1,6 @@
 package com.gamedata.service;
 
+import com.gamedata.domain.DomainRules;
 import com.gamedata.domain.dto.MaterialDTO;
 import com.gamedata.domain.entity.Material;
 import com.gamedata.domain.entity.ResourceType;
@@ -25,6 +26,7 @@ public class MaterialService {
     public MaterialDTO create(MaterialDTO dto) {
         log.info("Creating material: {}", dto.name());
         validateMaterial(dto);
+        validateCodeUnique(dto.code(), null);
 
         var material = Material.builder()
                 .code(dto.code())
@@ -41,21 +43,21 @@ public class MaterialService {
     public MaterialDTO update(MaterialDTO dto) {
         log.info("Updating material: {}", dto.id());
         validateMaterial(dto);
+        validateCodeUnique(dto.code(), dto.id());
 
-        var material = materialRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Material not found: ".concat(dto.id().toString())));
+        var material = materialRepository.findByIdWithResourceType(dto.id()).orElseThrow(() -> new IllegalArgumentException("Material not found: %d".formatted(dto.id())));
 
         material.setCode(dto.code());
         material.setName(dto.name());
         material.setTier(dto.tier());
         material.setResourceType(resolveResourceType(dto.resourceTypeId()));
 
-        var updated = materialRepository.save(material);
-        return EntityMapper.toDTO(materialRepository.findByIdWithResourceType(updated.getId()).orElse(updated));
+        return EntityMapper.toDTO(materialRepository.save(material));
     }
 
     private ResourceType resolveResourceType(Long resourceTypeId) {
         if (resourceTypeId == null) return null;
-        return resourceTypeRepository.findById(resourceTypeId).orElseThrow(() -> new IllegalArgumentException("Resource type not found: ".concat(resourceTypeId.toString())));
+        return resourceTypeRepository.findById(resourceTypeId).orElseThrow(() -> new IllegalArgumentException("Resource type not found: %d".formatted(resourceTypeId)));
     }
 
     @Transactional
@@ -64,30 +66,37 @@ public class MaterialService {
         materialRepository.deleteById(id);
     }
 
+    @Transactional(readOnly = true)
     public Optional<MaterialDTO> findById(Long id) {
         return materialRepository.findByIdWithResourceType(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<MaterialDTO> findAll() {
         return EntityMapper.toMaterialDTOList(materialRepository.findAllWithResourceType());
     }
 
+    @Transactional(readOnly = true)
     public List<MaterialDTO> findByTier(Integer tier) {
         return EntityMapper.toMaterialDTOList(materialRepository.findByTierOrderByName(tier));
     }
 
+    @Transactional(readOnly = true)
     public List<MaterialDTO> findByResourceType(Long resourceTypeId) {
         return EntityMapper.toMaterialDTOList(materialRepository.findByResourceTypeIdOrderByName(resourceTypeId));
     }
 
+    @Transactional(readOnly = true)
     public List<MaterialDTO> search(String searchTerm) {
         return EntityMapper.toMaterialDTOList(materialRepository.findByNameContainingIgnoreCase(searchTerm));
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return materialRepository.existsByCode(code);
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
         return materialRepository.findByCode(code)
                 .map(m -> !m.getId().equals(excludeId))
@@ -101,8 +110,16 @@ public class MaterialService {
         if (dto.name() == null || dto.name().isBlank()) {
             throw new IllegalArgumentException("Material name cannot be empty");
         }
-        if (dto.tier() == null || dto.tier() < 1 || dto.tier() > 6) {
-            throw new IllegalArgumentException("Material tier must be between 1 and 6");
+        if (dto.tier() == null || dto.tier() < DomainRules.MIN_TIER || dto.tier() > DomainRules.MAX_TIER) {
+            throw new IllegalArgumentException("Material tier must be between %d and %d".formatted(DomainRules.MIN_TIER, DomainRules.MAX_TIER));
         }
+    }
+
+    private void validateCodeUnique(String code, Long currentId) {
+        materialRepository.findByCode(code).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new IllegalArgumentException("Material code '%s' already exists".formatted(code));
+            }
+        });
     }
 }

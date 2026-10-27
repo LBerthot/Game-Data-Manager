@@ -3,7 +3,7 @@ package com.gamedata.ui.dialogs;
 import com.gamedata.config.SpringContext;
 import com.gamedata.domain.dto.CharacteristicDTO;
 import com.gamedata.service.CharacteristicService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -11,22 +11,18 @@ import javafx.scene.layout.HBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 public class CharacteristicDialog extends Dialog<CharacteristicDTO> {
 
-    private final CharacteristicService characteristicService;
     private final TextField codeField;
     private final TextField nameField;
     private final TextArea descriptionField;
     private final ColorPicker colorPicker;
-    private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private CodeUniquenessChecker codeChecker;
     private final Long existingId;
 
     public CharacteristicDialog(CharacteristicDTO existing) {
         this.existingId = existing != null ? existing.id() : null;
-        this.characteristicService = SpringContext.getBean(CharacteristicService.class);
+        CharacteristicService characteristicService = SpringContext.getBean(CharacteristicService.class);
 
         setTitle(existing == null ? "Add Characteristic" : "Edit Characteristic");
         setHeaderText(existing == null ? "Create a new characteristic" : "Edit characteristic: ".concat(existing.name()));
@@ -48,7 +44,7 @@ public class CharacteristicDialog extends Dialog<CharacteristicDTO> {
             return change;
         }));
 
-        codeErrorLabel = new Label();
+        Label codeErrorLabel = new Label();
         codeErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11px;");
         codeErrorLabel.setMinHeight(18);
 
@@ -103,13 +99,14 @@ public class CharacteristicDialog extends Dialog<CharacteristicDTO> {
             saveButton.setDisable(
                     code == null || code.trim().length() < 2 ||
                     name == null || name.trim().isEmpty() ||
-                    codeExists.get()
+                    codeChecker.isTaken()
             );
         };
 
+        codeChecker = new CodeUniquenessChecker(characteristicService::existsByCode, existingId, codeErrorLabel, updateSaveState);
         codeField.textProperty().addListener((_, _, newVal) -> {
             updateSaveState.run();
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> updateSaveState.run());
         updateSaveState.run();
@@ -131,35 +128,5 @@ public class CharacteristicDialog extends Dialog<CharacteristicDTO> {
             }
             return null;
         });
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().length() < 2) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> saveButton.setDisable(
-                    codeField.getText() == null || codeField.getText().trim().length() < 2 ||
-                    nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                    codeExists.get()
-            ));
-            return;
-        }
-        String trimmedCode = code.trim();
-        new Thread(() -> {
-            boolean exists = characteristicService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                saveButton.setDisable(
-                        codeField.getText() == null || codeField.getText().trim().length() < 2 ||
-                        nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                        codeExists.get()
-                );
-            });
-        }).start();
     }
 }

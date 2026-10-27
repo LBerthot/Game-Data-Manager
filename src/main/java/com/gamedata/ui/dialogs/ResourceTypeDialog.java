@@ -3,12 +3,10 @@ package com.gamedata.ui.dialogs;
 import com.gamedata.config.SpringContext;
 import com.gamedata.domain.dto.ResourceTypeDTO;
 import com.gamedata.service.ResourceTypeService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
-
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ResourceTypeDialog extends Dialog<ResourceTypeDTO> {
     private final ResourceTypeService resourceTypeService;
@@ -20,7 +18,7 @@ public class ResourceTypeDialog extends Dialog<ResourceTypeDTO> {
     private final Spinner<Double> inflammabilitySpinner;
     private final Spinner<Double> decayRateSpinner;
     private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private CodeUniquenessChecker codeChecker;
     private final Long existingId;
 
     public ResourceTypeDialog(ResourceTypeDTO existing) {
@@ -92,12 +90,13 @@ public class ResourceTypeDialog extends Dialog<ResourceTypeDTO> {
             saveButton.setDisable(
                     code == null || code.trim().isEmpty() ||
                     name == null || name.trim().isEmpty() ||
-                    codeExists.get()
+                    codeChecker.isTaken()
             );
         };
+        codeChecker = new CodeUniquenessChecker(resourceTypeService::existsByCode, existingId, codeErrorLabel, updateSaveState);
         codeField.textProperty().addListener((_, _, newVal) -> {
             updateSaveState.run();
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> updateSaveState.run());
         updateSaveState.run();
@@ -118,36 +117,6 @@ public class ResourceTypeDialog extends Dialog<ResourceTypeDTO> {
             }
             return null;
         });
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().isEmpty()) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> saveButton.setDisable(
-                    codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                    nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                    codeExists.get()
-            ));
-            return;
-        }
-        String trimmedCode = code.trim();
-        new Thread(() -> {
-            boolean exists = resourceTypeService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                saveButton.setDisable(
-                        codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                        nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                        codeExists.get()
-                );
-            });
-        }).start();
     }
 
     private Spinner<Double> createDoubleSpinner(double max, double initial) {

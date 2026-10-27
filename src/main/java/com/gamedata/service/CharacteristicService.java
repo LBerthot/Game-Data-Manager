@@ -11,13 +11,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CharacteristicService {
+
+    private static final String DEFAULT_COLOR = "#e74c3c";
 
     private final CharacteristicRepository characteristicRepository;
     private final AbilityRepository abilityRepository;
@@ -33,7 +37,7 @@ public class CharacteristicService {
                 .code(dto.code().toUpperCase())
                 .name(dto.name())
                 .description(dto.description())
-                .color(dto.color() != null ? dto.color() : "#e74c3c")
+                .color(dto.color() != null ? dto.color() : DEFAULT_COLOR)
                 .build();
 
         return EntityMapper.toDTO(characteristicRepository.save(characteristic));
@@ -51,7 +55,7 @@ public class CharacteristicService {
         characteristic.setCode(dto.code().toUpperCase());
         characteristic.setName(dto.name());
         characteristic.setDescription(dto.description());
-        characteristic.setColor(dto.color() != null ? dto.color() : "#e74c3c");
+        characteristic.setColor(dto.color() != null ? dto.color() : DEFAULT_COLOR);
 
         return EntityMapper.toDTO(characteristicRepository.save(characteristic));
     }
@@ -62,36 +66,44 @@ public class CharacteristicService {
         characteristicRepository.deleteById(id);
     }
 
+    @Transactional(readOnly = true)
     public Optional<CharacteristicDTO> findById(Long id) {
-        return characteristicRepository.findById(id).map(EntityMapper::toDTO);
+        return characteristicRepository.findByIdWithLinkedSkills(id).map(EntityMapper::toDTO);
     }
 
+    @Transactional(readOnly = true)
     public List<CharacteristicDTO> findAll() {
-        return characteristicRepository.findAllByOrderByCodeAsc().stream()
-                .map(c -> {
-                    var dto = EntityMapper.toDTO(c);
-                    return CharacteristicDTO.builder()
-                            .id(dto.id())
-                            .code(dto.code())
-                            .name(dto.name())
-                            .description(dto.description())
-                            .color(dto.color())
-                            .linkedSkillCount(dto.linkedSkillCount())
-                            .linkedActionCount((int) skillActionRepository.countActionsByCharacteristicId(c.getId()))
-                            .linkedAbilityCount((int) abilityRepository.countByCharacteristicId(c.getId()))
-                            .build();
-                })
+        return mapWithUsageCounts(characteristicRepository.findAllWithLinkedSkills());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CharacteristicDTO> search(String searchTerm) {
+        return mapWithUsageCounts(characteristicRepository.findByNameContainingIgnoreCase(searchTerm));
+    }
+
+    /** Two grouped queries fill linked action/ability counts — no per-row COUNT. */
+    private List<CharacteristicDTO> mapWithUsageCounts(List<Characteristic> characteristics) {
+        var actionCounts = toCountMap(skillActionRepository.countActionsPerCharacteristic());
+        var abilityCounts = toCountMap(abilityRepository.countPerCharacteristic());
+        return characteristics.stream()
+                .map(c -> EntityMapper.toDTO(c, actionCounts.getOrDefault(c.getId(), 0), abilityCounts.getOrDefault(c.getId(), 0)))
                 .toList();
     }
 
-    public List<CharacteristicDTO> search(String searchTerm) {
-        return EntityMapper.toCharacteristicDTOList(characteristicRepository.findByNameContainingIgnoreCase(searchTerm));
+    private static Map<Long, Integer> toCountMap(List<Object[]> rows) {
+        Map<Long, Integer> counts = new HashMap<>();
+        for (var row : rows) {
+            counts.put((Long) row[0], ((Number) row[1]).intValue());
+        }
+        return counts;
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
         return characteristicRepository.existsByCode(code.toUpperCase());
     }
 
+    @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
         return characteristicRepository.findByCode(code.toUpperCase())
                 .map(c -> !c.getId().equals(excludeId))
@@ -103,10 +115,11 @@ public class CharacteristicService {
             throw new IllegalArgumentException("Characteristic code cannot be empty");
         }
         var code = dto.code().trim();
-        if (code.length() < 2 || code.length() > 4) {
-            throw new IllegalArgumentException("Characteristic code must be 2-4 characters");
+        if (code.length() < Characteristic.CODE_MIN_LENGTH || code.length() > Characteristic.CODE_MAX_LENGTH) {
+            throw new IllegalArgumentException("Characteristic code must be %d-%d characters"
+                    .formatted(Characteristic.CODE_MIN_LENGTH, Characteristic.CODE_MAX_LENGTH));
         }
-        if (!code.matches("[A-Za-z]+")) {
+        if (!code.matches(Characteristic.CODE_PATTERN)) {
             throw new IllegalArgumentException("Characteristic code must contain only letters");
         }
         if (dto.name() == null || dto.name().isBlank()) {

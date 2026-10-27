@@ -1,10 +1,11 @@
 package com.gamedata.ui.dialogs;
 
 import com.gamedata.config.SpringContext;
+import com.gamedata.domain.GameplayWeights;
 import com.gamedata.domain.dto.ResearchDTO;
 import com.gamedata.domain.dto.SkillDTO;
 import com.gamedata.service.ResearchService;
-import javafx.application.Platform;
+import com.gamedata.ui.components.CodeUniquenessChecker;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
@@ -14,11 +15,9 @@ import javafx.util.StringConverter;
 
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class ResearchDialog extends Dialog<ResearchDTO> {
-    private final ResearchService researchService;
     private final TextField codeField;
     private final TextField nameField;
     private final Spinner<Integer> tierSpinner;
@@ -26,8 +25,7 @@ public class ResearchDialog extends Dialog<ResearchDTO> {
     private final ComboBox<SkillDTO> skillCombo;
     private final ListView<ResearchDTO> prerequisitesListView;
     private final Label weightLabel;
-    private final Label codeErrorLabel;
-    private final AtomicBoolean codeExists = new AtomicBoolean(false);
+    private CodeUniquenessChecker codeChecker;
     private final Long existingId;
     private final int existingItemCount;
     private final int childResearchCount;
@@ -35,7 +33,7 @@ public class ResearchDialog extends Dialog<ResearchDTO> {
     public ResearchDialog(ResearchDTO existing, List<SkillDTO> skills, List<ResearchDTO> allResearches) {
         this.existingId = existing != null ? existing.id() : null;
         this.existingItemCount = existing != null ? existing.unlockedItemCount() : 0;
-        this.researchService = SpringContext.getBean(ResearchService.class);
+        ResearchService researchService = SpringContext.getBean(ResearchService.class);
 
         // Count researches that have this research as prerequisite
         this.childResearchCount = existing != null ? (int) allResearches.stream()
@@ -58,7 +56,7 @@ public class ResearchDialog extends Dialog<ResearchDTO> {
         codeField.setPromptText("Code (e.g. BASIC_SMELTING)");
         codeField.setPrefWidth(200);
 
-        codeErrorLabel = new Label();
+        Label codeErrorLabel = new Label();
         codeErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11px;");
         codeErrorLabel.setMinHeight(18);
 
@@ -172,12 +170,13 @@ public class ResearchDialog extends Dialog<ResearchDTO> {
             saveButton.setDisable(
                     code == null || code.trim().isEmpty() ||
                     name == null || name.trim().isEmpty() ||
-                    codeExists.get()
+                    codeChecker.isTaken()
             );
         };
+        codeChecker = new CodeUniquenessChecker(researchService::existsByCode, existingId, codeErrorLabel, updateSaveState);
         codeField.textProperty().addListener((_, _, newVal) -> {
             updateSaveState.run();
-            checkCodeUniqueness(newVal, saveButton);
+            codeChecker.check(newVal);
         });
         nameField.textProperty().addListener((_, _, _) -> updateSaveState.run());
         updateSaveState.run();
@@ -216,37 +215,6 @@ public class ResearchDialog extends Dialog<ResearchDTO> {
     }
     
     private double calculateWeight() {
-        // Formula: items * 3 + child researches * 5 (no tier, no prerequisites)
-        return existingItemCount * 3.0 + childResearchCount * 5.0;
-    }
-
-    private void checkCodeUniqueness(String code, Button saveButton) {
-        if (code == null || code.trim().isEmpty()) {
-            codeExists.set(false);
-            codeErrorLabel.setText("");
-            Platform.runLater(() -> saveButton.setDisable(
-                    codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                    nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                    codeExists.get()
-            ));
-            return;
-        }
-        String trimmedCode = code.trim();
-        new Thread(() -> {
-            boolean exists = researchService.existsByCode(trimmedCode, existingId);
-            codeExists.set(exists);
-            Platform.runLater(() -> {
-                if (exists) {
-                    codeErrorLabel.setText("Code already exists!");
-                } else {
-                    codeErrorLabel.setText("");
-                }
-                saveButton.setDisable(
-                        codeField.getText() == null || codeField.getText().trim().isEmpty() ||
-                        nameField.getText() == null || nameField.getText().trim().isEmpty() ||
-                        codeExists.get()
-                );
-            });
-        }).start();
+        return GameplayWeights.of(existingItemCount, childResearchCount);
     }
 }

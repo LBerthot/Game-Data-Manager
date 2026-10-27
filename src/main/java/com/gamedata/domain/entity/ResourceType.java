@@ -41,7 +41,7 @@ public class ResourceType {
     @Column
     private Double decayRate;
 
-    @OneToMany(mappedBy = "resourceType", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "resourceType")
     @Builder.Default
     private List<Material> materials = new ArrayList<>();
 

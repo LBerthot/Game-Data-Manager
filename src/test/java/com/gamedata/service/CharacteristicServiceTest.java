@@ -225,7 +225,7 @@ class CharacteristicServiceTest {
     void findById_shouldReturnCharacteristic() {
         var entity = Characteristic.builder().id(1L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findById(1L)).thenReturn(Optional.of(entity));
+        when(characteristicRepository.findByIdWithLinkedSkills(1L)).thenReturn(Optional.of(entity));
 
         var result = characteristicService.findById(1L);
 
@@ -235,7 +235,7 @@ class CharacteristicServiceTest {
 
     @Test
     void findById_withNonExistentId_shouldReturnEmpty() {
-        when(characteristicRepository.findById(999L)).thenReturn(Optional.empty());
+        when(characteristicRepository.findByIdWithLinkedSkills(999L)).thenReturn(Optional.empty());
 
         var result = characteristicService.findById(999L);
 
@@ -249,7 +249,7 @@ class CharacteristicServiceTest {
         var c1 = Characteristic.builder().id(1L).code("AGI").name("Agility").build();
         var c2 = Characteristic.builder().id(2L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findAllByOrderByCodeAsc()).thenReturn(List.of(c1, c2));
+        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of(c1, c2));
 
         var result = characteristicService.findAll();
 
@@ -259,8 +259,28 @@ class CharacteristicServiceTest {
     }
 
     @Test
+    void findAll_shouldFillUsageCounts() {
+        var characteristic = Characteristic.builder().id(1L).code("FOR").name("Force").build();
+        var link = com.gamedata.domain.entity.SkillCharacteristicLink.builder()
+                .skill(com.gamedata.domain.entity.Skill.builder().id(1L).name("Combat").build())
+                .characteristic(characteristic)
+                .build();
+        characteristic.getLinkedSkills().add(link);
+
+        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of(characteristic));
+        when(skillActionRepository.countActionsPerCharacteristic()).thenReturn(List.<Object[]>of(new Object[]{1L, 4L}));
+        when(abilityRepository.countPerCharacteristic()).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
+
+        var result = characteristicService.findAll();
+
+        assertThat(result.getFirst().linkedSkillCount()).isEqualTo(1);
+        assertThat(result.getFirst().linkedActionCount()).isEqualTo(4);
+        assertThat(result.getFirst().linkedAbilityCount()).isEqualTo(2);
+    }
+
+    @Test
     void findAll_withNoData_shouldReturnEmptyList() {
-        when(characteristicRepository.findAllByOrderByCodeAsc()).thenReturn(List.of());
+        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of());
 
         var result = characteristicService.findAll();
 

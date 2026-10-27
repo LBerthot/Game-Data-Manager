@@ -1,13 +1,18 @@
 package com.gamedata.ui.views;
 
 import com.gamedata.config.SpringContext;
+import com.gamedata.domain.dto.MaterialDTO;
 import com.gamedata.service.*;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
+import lombok.extern.slf4j.Slf4j;
 
+import java.util.stream.Collectors;
+
+@Slf4j
 public class DashboardView extends VBox implements RefreshableView {
 
     private final ResearchService researchService;
@@ -153,7 +158,7 @@ public class DashboardView extends VBox implements RefreshableView {
 
             updateOverview(currentOverviewType);
         } catch (Exception e) {
-            // Silently handle - database might not be ready yet
+            log.error("Dashboard refresh failed", e);
         }
     }
 
@@ -217,12 +222,9 @@ public class DashboardView extends VBox implements RefreshableView {
         tierLabel.setStyle("-fx-font-weight: bold;");
         overviewGrid.add(tierLabel, 0, 0, 2, 1);
 
-        var tierCounts = materialService.findAll().stream()
-                .collect(java.util.stream.Collectors.groupingBy(
-                        com.gamedata.domain.dto.MaterialDTO::tier, 
-                        java.util.stream.Collectors.counting()));
+        var tierCounts = materialService.findAll().stream().collect(Collectors.groupingBy(MaterialDTO::tier, Collectors.counting()));
         int row = 1;
-        for (int tier = 1; tier <= 4; tier++) {
+        for (int tier = 1; tier <= 6; tier++) {
             Label tierName = new Label("Tier ".concat(String.valueOf(tier)).concat(":"));
             Label tierCount = new Label(String.valueOf(tierCounts.getOrDefault(tier, 0L)));
             overviewGrid.add(tierName, 0, row);
