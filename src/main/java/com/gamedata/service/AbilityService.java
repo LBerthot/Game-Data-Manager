@@ -24,6 +24,7 @@ public class AbilityService {
     private final AbilityRepository abilityRepository;
     private final SkillRepository skillRepository;
     private final CharacteristicRepository characteristicRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public AbilityDTO create(AbilityDTO dto) {
@@ -31,7 +32,7 @@ public class AbilityService {
         validateAbility(dto);
         validateCodeUnique(dto.code(), null);
 
-        if (dto.skillId() != null && abilityRepository.countBySkillId(dto.skillId()) >= Ability.MAX_PER_SKILL) {
+        if (dto.skillId() != null && abilityRepository.countBySkillIdAndVersionId(dto.skillId(), versionContext.getActiveVersionId()) >= Ability.MAX_PER_SKILL) {
             throw new IllegalArgumentException("Skill cannot have more than %d abilities".formatted(Ability.MAX_PER_SKILL));
         }
 
@@ -45,6 +46,7 @@ public class AbilityService {
                 .characteristic(resolveCharacteristic(dto.characteristicId()))
                 .build();
 
+        versionContext.stampNew(ability);
         return EntityMapper.toDTO(abilityRepository.save(ability));
     }
 
@@ -57,7 +59,7 @@ public class AbilityService {
         var ability = abilityRepository.findById(dto.id()).orElseThrow(() -> new IllegalArgumentException("Ability not found: %d".formatted(dto.id())));
 
         var currentSkillId = ability.getSkill() != null ? ability.getSkill().getId() : null;
-        if (dto.skillId() != null && !dto.skillId().equals(currentSkillId) && abilityRepository.countBySkillId(dto.skillId()) >= Ability.MAX_PER_SKILL) {
+        if (dto.skillId() != null && !dto.skillId().equals(currentSkillId) && abilityRepository.countBySkillIdAndVersionId(dto.skillId(), versionContext.getActiveVersionId()) >= Ability.MAX_PER_SKILL) {
             throw new IllegalArgumentException("Skill cannot have more than %d abilities".formatted(Ability.MAX_PER_SKILL));
         }
 
@@ -68,6 +70,7 @@ public class AbilityService {
         ability.setEffectDescription(dto.effectDescription());
         ability.setSkill(resolveSkill(dto.skillId()));
         ability.setCharacteristic(resolveCharacteristic(dto.characteristicId()));
+        ability.markModifiedSinceParent();
 
         return EntityMapper.toDTO(abilityRepository.save(ability));
     }
@@ -85,22 +88,22 @@ public class AbilityService {
 
     @Transactional(readOnly = true)
     public List<AbilityDTO> findAll() {
-        return EntityMapper.toAbilityDTOList(abilityRepository.findAllWithSkill());
+        return EntityMapper.toAbilityDTOList(abilityRepository.findAllWithSkill(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<AbilityDTO> findBySkillId(Long skillId) {
-        return EntityMapper.toAbilityDTOList(abilityRepository.findBySkillIdWithSkill(skillId));
+        return EntityMapper.toAbilityDTOList(abilityRepository.findBySkillIdWithSkill(skillId, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return abilityRepository.existsByCode(code);
+        return abilityRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return abilityRepository.findByCode(code).map(a -> !a.getId().equals(excludeId)).orElse(false);
+        return abilityRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).map(a -> !a.getId().equals(excludeId)).orElse(false);
     }
 
     private Skill resolveSkill(Long skillId) {
@@ -133,7 +136,7 @@ public class AbilityService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        abilityRepository.findByCode(code).ifPresent(existing -> {
+        abilityRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Ability code '%s' already exists".formatted(code));
             }

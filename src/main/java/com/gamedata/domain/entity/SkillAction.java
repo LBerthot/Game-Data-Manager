@@ -7,15 +7,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "skill_actions")
+@Table(name = "skill_actions",
+        uniqueConstraints = @UniqueConstraint(name = "uk_skill_actions_version_code", columnNames = {"version_id", "code"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "id")
+@EqualsAndHashCode(callSuper = false, of = "id")
 @ToString(of = {"name", "baseXp"})
-public class SkillAction {
+public class SkillAction extends VersionedEntity {
 
     /** Multiplicative XP factor applied per tier (1.1 = +10% per tier). */
     public static final double DEFAULT_TIER_MODIFIER = 1.1;
@@ -28,7 +29,7 @@ public class SkillAction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 30)
+    @Column(nullable = false, length = 30)
     private String code;
 
     @ManyToOne(fetch = FetchType.LAZY)

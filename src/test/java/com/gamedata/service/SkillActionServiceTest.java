@@ -33,6 +33,9 @@ class SkillActionServiceTest {
     @Mock
     private CharacteristicRepository characteristicRepository;
 
+    @Mock
+    private VersionContextService versionContext;
+
     private SkillActionService skillActionService;
 
     private Skill testSkill;
@@ -40,7 +43,8 @@ class SkillActionServiceTest {
 
     @BeforeEach
     void setUp() {
-        skillActionService = new SkillActionService(skillActionRepository, skillRepository, characteristicRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        skillActionService = new SkillActionService(skillActionRepository, skillRepository, characteristicRepository, versionContext);
         testSkill = Skill.builder().id(1L).name("Combat").build();
         testCharacteristic = Characteristic.builder().id(10L).code("FOR").name("Force").build();
     }
@@ -296,7 +300,7 @@ class SkillActionServiceTest {
         var a1 = SkillAction.builder().id(1L).skill(testSkill).name("Slash").build();
         var a2 = SkillAction.builder().id(2L).skill(testSkill).name("Stab").build();
 
-        when(skillActionRepository.findAllWithDistributions()).thenReturn(List.of(a1, a2));
+        when(skillActionRepository.findAllWithDistributions(1L)).thenReturn(List.of(a1, a2));
 
         var result = skillActionService.findAll();
 
@@ -305,7 +309,7 @@ class SkillActionServiceTest {
 
     @Test
     void findAll_withNoData_shouldReturnEmptyList() {
-        when(skillActionRepository.findAllWithDistributions()).thenReturn(List.of());
+        when(skillActionRepository.findAllWithDistributions(1L)).thenReturn(List.of());
 
         var result = skillActionService.findAll();
 
@@ -318,7 +322,7 @@ class SkillActionServiceTest {
     void findBySkillId_shouldReturnActionsForSkill() {
         var entity = SkillAction.builder().id(1L).skill(testSkill).name("Slash").build();
 
-        when(skillActionRepository.findBySkillIdWithDistributions(1L)).thenReturn(List.of(entity));
+        when(skillActionRepository.findBySkillIdWithDistributions(1L, 1L)).thenReturn(List.of(entity));
 
         var result = skillActionService.findBySkillId(1L);
 
@@ -328,7 +332,7 @@ class SkillActionServiceTest {
 
     @Test
     void findBySkillId_withNoActions_shouldReturnEmptyList() {
-        when(skillActionRepository.findBySkillIdWithDistributions(1L)).thenReturn(List.of());
+        when(skillActionRepository.findBySkillIdWithDistributions(1L, 1L)).thenReturn(List.of());
 
         var result = skillActionService.findBySkillId(1L);
 

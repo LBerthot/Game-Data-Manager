@@ -28,6 +28,7 @@ public class SkillService {
 
     private final SkillRepository skillRepository;
     private final CharacteristicRepository characteristicRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public SkillDTO create(SkillDTO dto) {
@@ -43,6 +44,7 @@ public class SkillService {
                 .category(resolveCategory(dto.category()))
                 .build();
 
+        versionContext.stampNew(skill);
         syncCharacteristicLinks(skill, dto.characteristicLinks());
         return EntityMapper.toDTO(skillRepository.save(skill));
     }
@@ -61,6 +63,7 @@ public class SkillService {
         skill.setDescription(dto.description());
         skill.setColor(dto.color() != null ? dto.color() : DEFAULT_COLOR);
         skill.setCategory(resolveCategory(dto.category()));
+        skill.markModifiedSinceParent();
         syncCharacteristicLinks(skill, dto.characteristicLinks());
 
         return EntityMapper.toDTO(skillRepository.save(skill));
@@ -92,11 +95,13 @@ public class SkillService {
 
             var characteristic = characteristicRepository.findById(characteristicId)
                     .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(characteristicId)));
-            links.add(SkillCharacteristicLink.builder()
+            var link = SkillCharacteristicLink.builder()
                     .skill(skill)
                     .characteristic(characteristic)
                     .weight(Objects.requireNonNullElse(linkDTO.weight(), 0.0))
-                    .build());
+                    .build();
+            link.setVersion(skill.getVersion());
+            links.add(link);
         }
     }
 
@@ -113,22 +118,22 @@ public class SkillService {
 
     @Transactional(readOnly = true)
     public List<SkillDTO> findAll() {
-        return EntityMapper.toSkillDTOList(skillRepository.findAllWithRelations());
+        return EntityMapper.toSkillDTOList(skillRepository.findAllWithRelations(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<SkillDTO> search(String searchTerm) {
-        return EntityMapper.toSkillDTOList(skillRepository.findByNameContainingIgnoreCase(searchTerm));
+        return EntityMapper.toSkillDTOList(skillRepository.findByVersionIdAndNameContainingIgnoreCase(versionContext.getActiveVersionId(), searchTerm));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return skillRepository.existsByCode(code);
+        return skillRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return skillRepository.findByCode(code)
+        return skillRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(s -> !s.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -152,7 +157,7 @@ public class SkillService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        skillRepository.findByCode(code).ifPresent(existing -> {
+        skillRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Skill code '%s' already exists".formatted(code));
             }

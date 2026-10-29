@@ -78,30 +78,30 @@ Audit du code existant réalisé avant la refonte (branche `feature/versioning` 
 
 ---
 
-## Itération 1 — Fondations & migration
+## Itération 1 — Fondations & migration ✅ (code terminé, vérif manuelle en cours)
 
 **Entités & schéma**
-- [ ] `PackageType` (enum) : CORE, DLC, MOD
-- [ ] `DataPackage` : id, code (unique), name, type, description, createdAt
-- [ ] `DataVersion` : id, package (FK), versionCode, versionNumber, description, parentVersion (FK nullable), activated, createdAt ; unique `(package, versionCode)`
-- [ ] `VersionDependency` : version (FK), dependsOnVersion (FK), reason ; unique `(version, dependsOnVersion)`
-- [ ] Sur les 10 tables métier (skills, characteristics, abilities, skill_actions, skill_characteristic_links, action_characteristic_distributions, researches, items, materials, resource_types) : `version_id` (FK NOT NULL), `origin_id`, `origin_version_id`, `modified_since_parent`
-- [ ] Unicité `(version_id, code)` sur Skill, Item, Material, Research, ResourceType, Characteristic, Ability, SkillAction
-- [ ] Table `app_context` (active_version_id) — une seule row
+- [x] `PackageType` (enum) : CORE, DLC, MOD
+- [x] `DataPackage` : id, code (unique), name, type, description, createdAt
+- [x] `DataVersion` : id, package (FK), versionCode, versionNumber, description, parentVersion (FK nullable), activated, createdAt ; unique `(package, versionCode)`
+- [x] `VersionDependency` : version (FK), dependsOnVersion (FK), reason ; unique `(version, dependsOnVersion)`
+- [x] Sur les 10 tables métier (skills, characteristics, abilities, skill_actions, skill_characteristic_links, action_characteristic_distributions, researches, items, materials, resource_types) : `version_id` (FK, nullable au schéma car hbm2ddl ne peut pas ajouter NOT NULL sur table peuplée — backfill + stamping garantissent l'invariant), `origin_id`, `origin_version_id`, `modified_since_parent` — via mapped superclass `VersionedEntity`
+- [x] Unicité `(version_id, code)` sur Skill, Item, Material, Research, ResourceType, Characteristic, Ability, SkillAction
+- [x] Table `app_context` (active_version_id) — une seule row
 
 **Migration (service au démarrage, avant UI)**
-- [ ] Supprimer la branche `feature/versioning`
-- [ ] Drop des contraintes uniques globales via métadonnées JDBC (`hbm2ddl.auto=update` ne les supprime pas) + création des contraintes composites
-- [ ] Backfill `version_id` des rows existantes → Core 1.0 ; création Core 1.0 si absente ; initialisation `app_context`
-- [ ] Base neuve : bootstrap Core 1.0 vide + contexte
+- [x] Supprimer la branche `feature/versioning` (recréée propre depuis main)
+- [x] Drop des contraintes uniques globales via métadonnées JDBC dans `VersioningMigrationService` (`hbm2ddl.auto=update` ne les supprime pas ; gère le nommage H2 `<constraint>_INDEX_<n>`) + contraintes composites créées par hbm2ddl
+- [x] Backfill `version_id` des rows existantes → Core 1.0 ; création Core 1.0 si absente ; initialisation `app_context`
+- [x] Base neuve : bootstrap Core 1.0 vide + contexte (idempotent)
 
 **Intégration CRUD existant**
-- [ ] Stamping à la création uniquement (version active du contexte)
-- [ ] Repositories : filtrage explicite par `versionId`
-- [ ] DTOs : provenance via relations JPA (suppression du pattern MetadataResolver/caches)
-- [ ] Validations d'unicité per-version dans les services
+- [x] Stamping à la création uniquement (`VersionContextService.stampNew` + `markModifiedSinceParent()` sur update)
+- [x] Repositories : filtrage explicite par `versionId` (`findByCodeAndVersionId`, queries JPQL annotées)
+- [x] DTOs : provenance via relations JPA (champs `version`/`originId`/`originVersionId` sur l'entité — badges UI en itération 3)
+- [x] Validations d'unicité per-version dans les 8 services
 
-**Tests** — migration (base peuplée → Core 1.0), bootstrap (base neuve), unicité per-version, stamping create-only.
+**Tests** ✅ — 307 verts : migration (base peuplée → Core 1.0, drop contrainte legacy, idempotence), bootstrap (base neuve, contexte existant préservé), unicité per-version (même code 2 versions OK / même version refusée), stamping create-only, immutabilité provenance, `markModifiedSinceParent`.
 
 **✅ Test manuel**
 1. Lancer avec la base existante → toutes les données visibles, rattachées à Core 1.0

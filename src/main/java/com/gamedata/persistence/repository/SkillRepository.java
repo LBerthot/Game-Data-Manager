@@ -10,25 +10,26 @@ import java.util.Optional;
 
 public interface SkillRepository extends JpaRepository<Skill, Long> {
 
-    Optional<Skill> findByName(String name);
+    Optional<Skill> findByVersionIdAndName(Long versionId, String name);
 
-    boolean existsByCode(String code);
+    boolean existsByCodeAndVersionId(String code, Long versionId);
 
-    Optional<Skill> findByCode(String code);
+    Optional<Skill> findByCodeAndVersionId(String code, Long versionId);
 
-    List<Skill> findByNameContainingIgnoreCase(String searchTerm);
+    List<Skill> findByVersionIdAndNameContainingIgnoreCase(Long versionId, String searchTerm);
 
-    List<Skill> findAllByOrderByNameAsc();
+    List<Skill> findAllByVersionIdOrderByNameAsc(Long versionId);
 
-    List<Skill> findAllByOrderByCodeAsc();
+    List<Skill> findAllByVersionIdOrderByCodeAsc(Long versionId);
 
     @Query("SELECT DISTINCT s FROM Skill s " +
            "LEFT JOIN FETCH s.characteristicLinks cl " +
            "LEFT JOIN FETCH cl.characteristic " +
            "LEFT JOIN FETCH s.abilities " +
            "LEFT JOIN FETCH s.actions " +
+           "WHERE s.version.id = :versionId " +
            "ORDER BY s.code")
-    List<Skill> findAllWithRelations();
+    List<Skill> findAllWithRelations(@Param("versionId") Long versionId);
 
     @Query("SELECT DISTINCT s FROM Skill s " +
            "LEFT JOIN FETCH s.characteristicLinks cl " +

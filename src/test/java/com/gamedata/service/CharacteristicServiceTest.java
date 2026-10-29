@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,11 +32,15 @@ class CharacteristicServiceTest {
     @Mock
     private SkillActionRepository skillActionRepository;
 
+    @Mock
+    private VersionContextService versionContext;
+
     private CharacteristicService characteristicService;
 
     @BeforeEach
     void setUp() {
-        characteristicService = new CharacteristicService(characteristicRepository, abilityRepository, skillActionRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        characteristicService = new CharacteristicService(characteristicRepository, abilityRepository, skillActionRepository, versionContext);
     }
 
     // --- create ---
@@ -45,7 +50,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().code("FOR").name("Force").description("Physical strength").color("#ff0000").build();
         var saved = Characteristic.builder().id(1L).code("FOR").name("Force").description("Physical strength").color("#ff0000").build();
 
-        when(characteristicRepository.findByCode("FOR")).thenReturn(Optional.empty());
+        when(characteristicRepository.findByCodeAndVersionId("FOR", 1L)).thenReturn(Optional.empty());
         when(characteristicRepository.save(any(Characteristic.class))).thenReturn(saved);
 
         var result = characteristicService.create(dto);
@@ -61,7 +66,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().code("agi").name("Agility").build();
         var saved = Characteristic.builder().id(1L).code("AGI").name("Agility").build();
 
-        when(characteristicRepository.findByCode("AGI")).thenReturn(Optional.empty());
+        when(characteristicRepository.findByCodeAndVersionId("AGI", 1L)).thenReturn(Optional.empty());
         when(characteristicRepository.save(any(Characteristic.class))).thenReturn(saved);
 
         var result = characteristicService.create(dto);
@@ -74,7 +79,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().code("FOR").name("Force").color(null).build();
         var saved = Characteristic.builder().id(1L).code("FOR").name("Force").color("#e74c3c").build();
 
-        when(characteristicRepository.findByCode("FOR")).thenReturn(Optional.empty());
+        when(characteristicRepository.findByCodeAndVersionId("FOR", 1L)).thenReturn(Optional.empty());
         when(characteristicRepository.save(any(Characteristic.class))).thenReturn(saved);
 
         var result = characteristicService.create(dto);
@@ -150,7 +155,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().code("FOR").name("Force").build();
         var existing = Characteristic.builder().id(99L).code("FOR").name("Existing").build();
 
-        when(characteristicRepository.findByCode("FOR")).thenReturn(Optional.of(existing));
+        when(characteristicRepository.findByCodeAndVersionId("FOR", 1L)).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> characteristicService.create(dto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -164,7 +169,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().id(1L).code("AGI").name("Agility Updated").description("Updated desc").color("#00ff00").build();
         var existing = Characteristic.builder().id(1L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findByCode("AGI")).thenReturn(Optional.empty());
+        when(characteristicRepository.findByCodeAndVersionId("AGI", 1L)).thenReturn(Optional.empty());
         when(characteristicRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(characteristicRepository.save(any(Characteristic.class))).thenReturn(existing);
 
@@ -179,7 +184,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().id(1L).code("FOR").name("Force Updated").build();
         var existing = Characteristic.builder().id(1L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findByCode("FOR")).thenReturn(Optional.of(existing));
+        when(characteristicRepository.findByCodeAndVersionId("FOR", 1L)).thenReturn(Optional.of(existing));
         when(characteristicRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(characteristicRepository.save(any(Characteristic.class))).thenReturn(existing);
 
@@ -190,7 +195,7 @@ class CharacteristicServiceTest {
     void update_withNonExistentId_shouldThrowException() {
         var dto = CharacteristicDTO.builder().id(999L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findByCode("FOR")).thenReturn(Optional.empty());
+        when(characteristicRepository.findByCodeAndVersionId("FOR", 1L)).thenReturn(Optional.empty());
         when(characteristicRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> characteristicService.update(dto))
@@ -203,7 +208,7 @@ class CharacteristicServiceTest {
         var dto = CharacteristicDTO.builder().id(1L).code("AGI").name("Force").build();
         var otherExisting = Characteristic.builder().id(2L).code("AGI").name("Agility").build();
 
-        when(characteristicRepository.findByCode("AGI")).thenReturn(Optional.of(otherExisting));
+        when(characteristicRepository.findByCodeAndVersionId("AGI", 1L)).thenReturn(Optional.of(otherExisting));
 
         assertThatThrownBy(() -> characteristicService.update(dto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -249,7 +254,7 @@ class CharacteristicServiceTest {
         var c1 = Characteristic.builder().id(1L).code("AGI").name("Agility").build();
         var c2 = Characteristic.builder().id(2L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of(c1, c2));
+        when(characteristicRepository.findAllWithLinkedSkills(1L)).thenReturn(List.of(c1, c2));
 
         var result = characteristicService.findAll();
 
@@ -267,9 +272,9 @@ class CharacteristicServiceTest {
                 .build();
         characteristic.getLinkedSkills().add(link);
 
-        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of(characteristic));
-        when(skillActionRepository.countActionsPerCharacteristic()).thenReturn(List.<Object[]>of(new Object[]{1L, 4L}));
-        when(abilityRepository.countPerCharacteristic()).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
+        when(characteristicRepository.findAllWithLinkedSkills(1L)).thenReturn(List.of(characteristic));
+        when(skillActionRepository.countActionsPerCharacteristic(1L)).thenReturn(List.<Object[]>of(new Object[]{1L, 4L}));
+        when(abilityRepository.countPerCharacteristic(1L)).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
 
         var result = characteristicService.findAll();
 
@@ -280,7 +285,7 @@ class CharacteristicServiceTest {
 
     @Test
     void findAll_withNoData_shouldReturnEmptyList() {
-        when(characteristicRepository.findAllWithLinkedSkills()).thenReturn(List.of());
+        when(characteristicRepository.findAllWithLinkedSkills(1L)).thenReturn(List.of());
 
         var result = characteristicService.findAll();
 
@@ -293,7 +298,7 @@ class CharacteristicServiceTest {
     void search_shouldReturnMatchingCharacteristics() {
         var entity = Characteristic.builder().id(1L).code("FOR").name("Force").build();
 
-        when(characteristicRepository.findByNameContainingIgnoreCase("For")).thenReturn(List.of(entity));
+        when(characteristicRepository.findByVersionIdAndNameContainingIgnoreCase(1L, "For")).thenReturn(List.of(entity));
 
         var result = characteristicService.search("For");
 
@@ -303,7 +308,7 @@ class CharacteristicServiceTest {
 
     @Test
     void search_withNoMatch_shouldReturnEmptyList() {
-        when(characteristicRepository.findByNameContainingIgnoreCase("xyz")).thenReturn(List.of());
+        when(characteristicRepository.findByVersionIdAndNameContainingIgnoreCase(1L, "xyz")).thenReturn(List.of());
 
         var result = characteristicService.search("xyz");
 

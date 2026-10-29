@@ -11,9 +11,9 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = {"skill", "characteristic"})
+@EqualsAndHashCode(callSuper = false, of = {"skill", "characteristic"})
 @ToString(of = {"id", "weight"})
-public class SkillCharacteristicLink {
+public class SkillCharacteristicLink extends VersionedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

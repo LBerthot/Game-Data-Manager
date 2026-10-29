@@ -4,15 +4,16 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "abilities")
+@Table(name = "abilities",
+        uniqueConstraints = @UniqueConstraint(name = "uk_abilities_version_code", columnNames = {"version_id", "code"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "id")
+@EqualsAndHashCode(callSuper = false, of = "id")
 @ToString(of = {"name", "unlockLevel"})
-public class Ability {
+public class Ability extends VersionedEntity {
 
     public static final int MAX_PER_SKILL = 10;
     public static final int MIN_UNLOCK_LEVEL = 10;
@@ -23,7 +24,7 @@ public class Ability {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 30)
+    @Column(nullable = false, length = 30)
     private String code;
 
     @ManyToOne(fetch = FetchType.LAZY)

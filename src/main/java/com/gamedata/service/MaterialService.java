@@ -21,6 +21,7 @@ import java.util.Optional;
 public class MaterialService {
     private final MaterialRepository materialRepository;
     private final ResourceTypeRepository resourceTypeRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public MaterialDTO create(MaterialDTO dto) {
@@ -34,7 +35,8 @@ public class MaterialService {
                 .tier(dto.tier())
                 .resourceType(resolveResourceType(dto.resourceTypeId()))
                 .build();
-        
+
+        versionContext.stampNew(material);
         Material saved = materialRepository.save(material);
         return EntityMapper.toDTO(materialRepository.findByIdWithResourceType(saved.getId()).orElse(saved));
     }
@@ -51,6 +53,7 @@ public class MaterialService {
         material.setName(dto.name());
         material.setTier(dto.tier());
         material.setResourceType(resolveResourceType(dto.resourceTypeId()));
+        material.markModifiedSinceParent();
 
         return EntityMapper.toDTO(materialRepository.save(material));
     }
@@ -73,32 +76,32 @@ public class MaterialService {
 
     @Transactional(readOnly = true)
     public List<MaterialDTO> findAll() {
-        return EntityMapper.toMaterialDTOList(materialRepository.findAllWithResourceType());
+        return EntityMapper.toMaterialDTOList(materialRepository.findAllWithResourceType(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<MaterialDTO> findByTier(Integer tier) {
-        return EntityMapper.toMaterialDTOList(materialRepository.findByTierOrderByName(tier));
+        return EntityMapper.toMaterialDTOList(materialRepository.findByVersionIdAndTierOrderByName(versionContext.getActiveVersionId(), tier));
     }
 
     @Transactional(readOnly = true)
     public List<MaterialDTO> findByResourceType(Long resourceTypeId) {
-        return EntityMapper.toMaterialDTOList(materialRepository.findByResourceTypeIdOrderByName(resourceTypeId));
+        return EntityMapper.toMaterialDTOList(materialRepository.findByVersionIdAndResourceTypeIdOrderByName(versionContext.getActiveVersionId(), resourceTypeId));
     }
 
     @Transactional(readOnly = true)
     public List<MaterialDTO> search(String searchTerm) {
-        return EntityMapper.toMaterialDTOList(materialRepository.findByNameContainingIgnoreCase(searchTerm));
+        return EntityMapper.toMaterialDTOList(materialRepository.findByVersionIdAndNameContainingIgnoreCase(versionContext.getActiveVersionId(), searchTerm));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return materialRepository.existsByCode(code);
+        return materialRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return materialRepository.findByCode(code)
+        return materialRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(m -> !m.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -116,7 +119,7 @@ public class MaterialService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        materialRepository.findByCode(code).ifPresent(existing -> {
+        materialRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Material code '%s' already exists".formatted(code));
             }

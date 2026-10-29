@@ -27,6 +27,7 @@ public class SkillActionService {
     private final SkillActionRepository skillActionRepository;
     private final SkillRepository skillRepository;
     private final CharacteristicRepository characteristicRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public SkillActionDTO create(SkillActionDTO dto) {
@@ -47,6 +48,7 @@ public class SkillActionService {
                 .usageFrequency(Objects.requireNonNullElse(dto.usageFrequency(), SkillAction.DEFAULT_USAGE_FREQUENCY))
                 .build();
 
+        versionContext.stampNew(action);
         syncDistributions(action, dto.distributions());
         return EntityMapper.toDTO(skillActionRepository.save(action));
     }
@@ -68,6 +70,7 @@ public class SkillActionService {
         action.setBaseXp(Objects.requireNonNullElse(dto.baseXp(), SkillAction.DEFAULT_BASE_XP));
         action.setTierModifier(Objects.requireNonNullElse(dto.tierModifier(), SkillAction.DEFAULT_TIER_MODIFIER));
         action.setUsageFrequency(Objects.requireNonNullElse(dto.usageFrequency(), SkillAction.DEFAULT_USAGE_FREQUENCY));
+        action.markModifiedSinceParent();
         syncDistributions(action, dto.distributions());
 
         return EntityMapper.toDTO(skillActionRepository.save(action));
@@ -100,11 +103,13 @@ public class SkillActionService {
 
             var characteristic = characteristicRepository.findById(characteristicId)
                     .orElseThrow(() -> new IllegalArgumentException("Characteristic not found: %d".formatted(characteristicId)));
-            distributions.add(ActionCharacteristicDistribution.builder()
+            var distribution = ActionCharacteristicDistribution.builder()
                     .skillAction(action)
                     .characteristic(characteristic)
                     .percentage(Objects.requireNonNullElse(distDTO.percentage(), 0.0))
-                    .build());
+                    .build();
+            distribution.setVersion(action.getVersion());
+            distributions.add(distribution);
         }
     }
 
@@ -121,22 +126,22 @@ public class SkillActionService {
 
     @Transactional(readOnly = true)
     public List<SkillActionDTO> findAll() {
-        return EntityMapper.toSkillActionDTOList(skillActionRepository.findAllWithDistributions());
+        return EntityMapper.toSkillActionDTOList(skillActionRepository.findAllWithDistributions(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<SkillActionDTO> findBySkillId(Long skillId) {
-        return EntityMapper.toSkillActionDTOList(skillActionRepository.findBySkillIdWithDistributions(skillId));
+        return EntityMapper.toSkillActionDTOList(skillActionRepository.findBySkillIdWithDistributions(skillId, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return skillActionRepository.existsByCode(code);
+        return skillActionRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return skillActionRepository.findByCode(code)
+        return skillActionRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(a -> !a.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -154,7 +159,7 @@ public class SkillActionService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        skillActionRepository.findByCode(code).ifPresent(existing -> {
+        skillActionRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Action code '%s' already exists".formatted(code));
             }

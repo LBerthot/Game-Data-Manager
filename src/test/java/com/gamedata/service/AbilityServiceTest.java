@@ -36,13 +36,17 @@ class AbilityServiceTest {
     @Mock
     private CharacteristicRepository characteristicRepository;
 
+    @Mock
+    private VersionContextService versionContext;
+
     private AbilityService abilityService;
 
     private Skill testSkill;
 
     @BeforeEach
     void setUp() {
-        abilityService = new AbilityService(abilityRepository, skillRepository, characteristicRepository);
+        when(versionContext.getActiveVersionId()).thenReturn(1L);
+        abilityService = new AbilityService(abilityRepository, skillRepository, characteristicRepository, versionContext);
         testSkill = Skill.builder().id(1L).name("Combat").build();
     }
 
@@ -56,7 +60,7 @@ class AbilityServiceTest {
                 .description("A powerful strike").unlockLevel(10).effectDescription("+10% damage").build();
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(abilityRepository.countBySkillId(1L)).thenReturn(0L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(0L);
         when(abilityRepository.save(any(Ability.class))).thenReturn(saved);
 
         var result = abilityService.create(dto);
@@ -73,7 +77,7 @@ class AbilityServiceTest {
         var saved = Ability.builder().id(1L).skill(testSkill).name("Ultimate").unlockLevel(100).build();
 
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(abilityRepository.countBySkillId(1L)).thenReturn(0L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(0L);
         when(abilityRepository.save(any(Ability.class))).thenReturn(saved);
 
         var result = abilityService.create(dto);
@@ -113,7 +117,7 @@ class AbilityServiceTest {
         var dto = AbilityDTO.builder().code("STRIKE").skillId(999L).name("Strike").unlockLevel(10).build();
 
         when(skillRepository.findById(999L)).thenReturn(Optional.empty());
-        when(abilityRepository.countBySkillId(999L)).thenReturn(0L);
+        when(abilityRepository.countBySkillIdAndVersionId(999L, 1L)).thenReturn(0L);
 
         assertThatThrownBy(() -> abilityService.create(dto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -169,7 +173,7 @@ class AbilityServiceTest {
     void create_whenSkillAlreadyHas10Abilities_shouldThrowException() {
         var dto = AbilityDTO.builder().code("STRIKE").skillId(1L).name("Strike").unlockLevel(10).build();
 
-        when(abilityRepository.countBySkillId(1L)).thenReturn(10L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(10L);
 
         assertThatThrownBy(() -> abilityService.create(dto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -181,7 +185,7 @@ class AbilityServiceTest {
         var dto = AbilityDTO.builder().code("STRIKE").skillId(1L).name("Strike").unlockLevel(10).build();
         var saved = Ability.builder().id(1L).skill(testSkill).name("Strike").unlockLevel(10).build();
 
-        when(abilityRepository.countBySkillId(1L)).thenReturn(9L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(9L);
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
         when(abilityRepository.save(any(Ability.class))).thenReturn(saved);
 
@@ -198,7 +202,7 @@ class AbilityServiceTest {
 
         when(abilityRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(abilityRepository.countBySkillId(1L)).thenReturn(1L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(1L);
         when(abilityRepository.save(any(Ability.class))).thenReturn(existing);
 
         var result = abilityService.update(dto);
@@ -212,7 +216,7 @@ class AbilityServiceTest {
         var dto = AbilityDTO.builder().id(999L).code("STRIKE").skillId(1L).name("Strike").unlockLevel(10).build();
 
         when(abilityRepository.findById(999L)).thenReturn(Optional.empty());
-        when(abilityRepository.countBySkillId(1L)).thenReturn(0L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(0L);
 
         assertThatThrownBy(() -> abilityService.update(dto))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -226,7 +230,7 @@ class AbilityServiceTest {
 
         when(abilityRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(skillRepository.findById(1L)).thenReturn(Optional.of(testSkill));
-        when(abilityRepository.countBySkillId(1L)).thenReturn(10L);
+        when(abilityRepository.countBySkillIdAndVersionId(1L, 1L)).thenReturn(10L);
         when(abilityRepository.save(any(Ability.class))).thenReturn(existing);
 
         assertThatCode(() -> abilityService.update(dto)).doesNotThrowAnyException();
@@ -271,7 +275,7 @@ class AbilityServiceTest {
         var a1 = Ability.builder().id(1L).skill(testSkill).name("Strike").unlockLevel(10).build();
         var a2 = Ability.builder().id(2L).skill(testSkill).name("Slash").unlockLevel(20).build();
 
-        when(abilityRepository.findAllWithSkill()).thenReturn(List.of(a1, a2));
+        when(abilityRepository.findAllWithSkill(1L)).thenReturn(List.of(a1, a2));
 
         var result = abilityService.findAll();
 
@@ -280,7 +284,7 @@ class AbilityServiceTest {
 
     @Test
     void findAll_withNoData_shouldReturnEmptyList() {
-        when(abilityRepository.findAllWithSkill()).thenReturn(List.of());
+        when(abilityRepository.findAllWithSkill(1L)).thenReturn(List.of());
 
         var result = abilityService.findAll();
 
@@ -293,7 +297,7 @@ class AbilityServiceTest {
     void findBySkillId_shouldReturnAbilitiesForSkill() {
         var a1 = Ability.builder().id(1L).skill(testSkill).name("Strike").unlockLevel(10).build();
 
-        when(abilityRepository.findBySkillIdWithSkill(1L)).thenReturn(List.of(a1));
+        when(abilityRepository.findBySkillIdWithSkill(1L, 1L)).thenReturn(List.of(a1));
 
         var result = abilityService.findBySkillId(1L);
 
@@ -303,7 +307,7 @@ class AbilityServiceTest {
 
     @Test
     void findBySkillId_withNoAbilities_shouldReturnEmptyList() {
-        when(abilityRepository.findBySkillIdWithSkill(1L)).thenReturn(List.of());
+        when(abilityRepository.findBySkillIdWithSkill(1L, 1L)).thenReturn(List.of());
 
         var result = abilityService.findBySkillId(1L);
 

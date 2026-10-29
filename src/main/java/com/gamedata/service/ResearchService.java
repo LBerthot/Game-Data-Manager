@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 public class ResearchService {
     private final ResearchRepository researchRepository;
     private final SkillRepository skillRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public ResearchDTO create(ResearchDTO dto) {
@@ -42,6 +43,7 @@ public class ResearchService {
                 .prerequisites(resolvePrerequisites(dto.prerequisiteIds()))
                 .build();
 
+        versionContext.stampNew(research);
         var saved = researchRepository.save(research);
         return EntityMapper.toDTO(researchRepository.findByIdWithRelations(saved.getId()).orElse(saved));
     }
@@ -63,6 +65,7 @@ public class ResearchService {
         research.setDescription(dto.description());
         research.setSkill(resolveSkill(dto.skillId()));
         research.setPrerequisites(prerequisites);
+        research.markModifiedSinceParent();
 
         var updated = researchRepository.save(research);
         return EntityMapper.toDTO(researchRepository.findByIdWithRelations(updated.getId()).orElse(updated));
@@ -106,7 +109,7 @@ public class ResearchService {
         var research = researchRepository.findByIdWithRelations(id).orElseThrow(() -> new IllegalArgumentException("Research not found: %d".formatted(id)));
 
         // Unlink instead of cascading: dependents lose the prerequisite, items lose the research reference.
-        researchRepository.findResearchesUnlockedBy(id).forEach(dependent -> dependent.getPrerequisites().remove(research));
+        researchRepository.findResearchesUnlockedBy(id, versionContext.getActiveVersionId()).forEach(dependent -> dependent.getPrerequisites().remove(research));
         research.getUnlockedItems().forEach(item -> item.setResearch(null));
 
         researchRepository.delete(research);
@@ -119,7 +122,7 @@ public class ResearchService {
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findAll() {
-        var researches = researchRepository.findAllWithSkillAndPrerequisites();
+        var researches = researchRepository.findAllWithSkillAndPrerequisites(versionContext.getActiveVersionId());
         if (!researches.isEmpty()) {
             researchRepository.fetchUnlockedItems(researches);
             researchRepository.fetchUnlockedBy(researches);
@@ -129,42 +132,42 @@ public class ResearchService {
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findByTier(Integer tier) {
-        return EntityMapper.toResearchDTOList(researchRepository.findByTierWithSkill(tier));
+        return EntityMapper.toResearchDTOList(researchRepository.findByTierWithSkill(tier, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findBySkill(Long skillId) {
-        return EntityMapper.toResearchDTOList(researchRepository.findBySkillIdWithSkill(skillId));
+        return EntityMapper.toResearchDTOList(researchRepository.findBySkillIdWithSkill(skillId, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> search(String searchTerm) {
-        return EntityMapper.toResearchDTOList(researchRepository.findByNameContainingWithSkill(searchTerm));
+        return EntityMapper.toResearchDTOList(researchRepository.findByNameContainingWithSkill(searchTerm, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findRootResearches() {
-        return EntityMapper.toResearchDTOList(researchRepository.findRootResearches());
+        return EntityMapper.toResearchDTOList(researchRepository.findRootResearches(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findResearchesUnlockedBy(Long researchId) {
-        return EntityMapper.toResearchDTOList(researchRepository.findResearchesUnlockedBy(researchId));
+        return EntityMapper.toResearchDTOList(researchRepository.findResearchesUnlockedBy(researchId, versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResearchDTO> findIsolatedResearches() {
-        return EntityMapper.toResearchDTOList(researchRepository.findIsolatedResearches());
+        return EntityMapper.toResearchDTOList(researchRepository.findIsolatedResearches(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return researchRepository.existsByCode(code);
+        return researchRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return researchRepository.findByCode(code)
+        return researchRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(r -> !r.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -182,7 +185,7 @@ public class ResearchService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        researchRepository.findByCode(code).ifPresent(existing -> {
+        researchRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Research code '%s' already exists".formatted(code));
             }

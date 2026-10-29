@@ -31,6 +31,7 @@ public class ItemService {
     private final MaterialRepository materialRepository;
     private final ResourceTypeRepository resourceTypeRepository;
     private final ResearchRepository researchRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public ItemDTO create(ItemDTO dto) {
@@ -49,6 +50,7 @@ public class ItemService {
                 .research(resolveResearch(dto.researchId()))
                 .build();
 
+        versionContext.stampNew(item);
         var saved = itemRepository.save(item);
         return EntityMapper.toDTO(itemRepository.findByIdWithRelations(saved.getId()).orElse(saved));
     }
@@ -69,6 +71,7 @@ public class ItemService {
         item.setMaterials(resolveMaterials(dto.materialIds()));
         item.setResourceTypes(resolveResourceTypes(dto.resourceTypeIds()));
         item.setResearch(resolveResearch(dto.researchId()));
+        item.markModifiedSinceParent();
 
         var updated = itemRepository.save(item);
         return EntityMapper.toDTO(itemRepository.findByIdWithRelations(updated.getId()).orElse(updated));
@@ -112,47 +115,47 @@ public class ItemService {
 
     @Transactional(readOnly = true)
     public List<ItemDTO> findAll() {
-        return EntityMapper.toItemDTOList(itemRepository.findAllWithRelations());
+        return EntityMapper.toItemDTOList(itemRepository.findAllWithRelations(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ItemDTO> findByTier(Integer tier) {
-        return EntityMapper.toItemDTOList(itemRepository.findByTierOrderByName(tier));
+        return EntityMapper.toItemDTOList(itemRepository.findByVersionIdAndTierOrderByName(versionContext.getActiveVersionId(), tier));
     }
 
     @Transactional(readOnly = true)
     public List<ItemDTO> findByType(String type) {
-        return EntityMapper.toItemDTOList(itemRepository.findByTypeOrderByTierAscNameAsc(type));
+        return EntityMapper.toItemDTOList(itemRepository.findByVersionIdAndTypeOrderByTierAscNameAsc(versionContext.getActiveVersionId(), type));
     }
 
     @Transactional(readOnly = true)
     public List<ItemDTO> findByResearch(Long researchId) {
-        return EntityMapper.toItemDTOList(itemRepository.findByResearchIdOrderByName(researchId));
+        return EntityMapper.toItemDTOList(itemRepository.findByVersionIdAndResearchIdOrderByName(versionContext.getActiveVersionId(), researchId));
     }
 
     @Transactional(readOnly = true)
     public List<ItemDTO> search(String searchTerm) {
-        return EntityMapper.toItemDTOList(itemRepository.findByNameContainingIgnoreCase(searchTerm));
+        return EntityMapper.toItemDTOList(itemRepository.findByVersionIdAndNameContainingIgnoreCase(versionContext.getActiveVersionId(), searchTerm));
     }
 
     @Transactional(readOnly = true)
     public List<String> getAllTypes() {
-        return itemRepository.findAllTypes();
+        return itemRepository.findAllTypes(versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public List<ItemDTO> findItemsWithoutResearch() {
-        return EntityMapper.toItemDTOList(itemRepository.findItemsWithoutResearch());
+        return EntityMapper.toItemDTOList(itemRepository.findItemsWithoutResearch(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return itemRepository.existsByCode(code);
+        return itemRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return itemRepository.findByCode(code)
+        return itemRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(item -> !item.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -173,10 +176,11 @@ public class ItemService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        itemRepository.findByCode(code).ifPresent(existing -> {
+        itemRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Item code '%s' already exists".formatted(code));
             }
         });
     }
+
 }

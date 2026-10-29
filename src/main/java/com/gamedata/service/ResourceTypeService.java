@@ -17,6 +17,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ResourceTypeService {
     private final ResourceTypeRepository resourceTypeRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public ResourceTypeDTO create(ResourceTypeDTO dto) {
@@ -34,6 +35,7 @@ public class ResourceTypeService {
                 .decayRate(dto.decayRate())
                 .build();
 
+        versionContext.stampNew(resourceType);
         return EntityMapper.toDTO(resourceTypeRepository.save(resourceType));
     }
 
@@ -52,6 +54,7 @@ public class ResourceTypeService {
         resourceType.setWeight(dto.weight());
         resourceType.setInflammability(dto.inflammability());
         resourceType.setDecayRate(dto.decayRate());
+        resourceType.markModifiedSinceParent();
 
         return EntityMapper.toDTO(resourceTypeRepository.save(resourceType));
     }
@@ -74,22 +77,22 @@ public class ResourceTypeService {
 
     @Transactional(readOnly = true)
     public List<ResourceTypeDTO> findAll() {
-        return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findAllWithMaterials());
+        return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findAllWithMaterials(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<ResourceTypeDTO> search(String searchTerm) {
-        return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findByNameContainingIgnoreCase(searchTerm));
+        return EntityMapper.toResourceTypeDTOList(resourceTypeRepository.findByVersionIdAndNameContainingIgnoreCase(versionContext.getActiveVersionId(), searchTerm));
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return resourceTypeRepository.existsByCode(code);
+        return resourceTypeRepository.existsByCodeAndVersionId(code, versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return resourceTypeRepository.findByCode(code)
+        return resourceTypeRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId())
                 .map(rt -> !rt.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -104,7 +107,7 @@ public class ResourceTypeService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        resourceTypeRepository.findByCode(code).ifPresent(existing -> {
+        resourceTypeRepository.findByCodeAndVersionId(code, versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Resource type code '%s' already exists".formatted(code));
             }

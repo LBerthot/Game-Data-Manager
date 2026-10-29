@@ -27,11 +27,15 @@ class SkillServiceTest {
     @Mock
     private CharacteristicRepository characteristicRepository;
 
+    @Mock
+    private VersionContextService versionContext;
+
     private SkillService skillService;
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillRepository, characteristicRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        skillService = new SkillService(skillRepository, characteristicRepository, versionContext);
     }
 
     @Test
@@ -130,7 +134,7 @@ class SkillServiceTest {
         Skill skill2 = new Skill("CRAFTING", "Crafting");
         skill2.setId(2L);
 
-        when(skillRepository.findAllWithRelations()).thenReturn(List.of(skill1, skill2));
+        when(skillRepository.findAllWithRelations(1L)).thenReturn(List.of(skill1, skill2));
 
         List<SkillDTO> result = skillService.findAll();
 
@@ -144,7 +148,7 @@ class SkillServiceTest {
         Skill skill = new Skill("COMBAT", "Combat");
         skill.setId(1L);
 
-        when(skillRepository.findByNameContainingIgnoreCase("Comb")).thenReturn(List.of(skill));
+        when(skillRepository.findByVersionIdAndNameContainingIgnoreCase(1L, "Comb")).thenReturn(List.of(skill));
 
         List<SkillDTO> result = skillService.search("Comb");
 

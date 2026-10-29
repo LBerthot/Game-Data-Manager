@@ -10,31 +10,31 @@ import java.util.Optional;
 
 public interface ItemRepository extends JpaRepository<Item, Long> {
 
-    Optional<Item> findByName(String name);
+    Optional<Item> findByVersionIdAndName(Long versionId, String name);
 
-    boolean existsByCode(String code);
+    boolean existsByCodeAndVersionId(String code, Long versionId);
 
-    Optional<Item> findByCode(String code);
+    Optional<Item> findByCodeAndVersionId(String code, Long versionId);
 
-    List<Item> findByTierOrderByName(Integer tier);
+    List<Item> findByVersionIdAndTierOrderByName(Long versionId, Integer tier);
 
-    List<Item> findByTypeOrderByTierAscNameAsc(String type);
+    List<Item> findByVersionIdAndTypeOrderByTierAscNameAsc(Long versionId, String type);
 
-    List<Item> findByResearchIdOrderByName(Long researchId);
+    List<Item> findByVersionIdAndResearchIdOrderByName(Long versionId, Long researchId);
 
-    List<Item> findByNameContainingIgnoreCase(String searchTerm);
+    List<Item> findByVersionIdAndNameContainingIgnoreCase(Long versionId, String searchTerm);
 
-    List<Item> findAllByOrderByTierAscNameAsc();
+    List<Item> findAllByVersionIdOrderByTierAscNameAsc(Long versionId);
 
     @Query("SELECT i FROM Item i LEFT JOIN FETCH i.materials LEFT JOIN FETCH i.resourceTypes LEFT JOIN FETCH i.research WHERE i.id = :id")
     Optional<Item> findByIdWithRelations(@Param("id") Long id);
 
-    @Query("SELECT DISTINCT i FROM Item i LEFT JOIN FETCH i.materials LEFT JOIN FETCH i.resourceTypes LEFT JOIN FETCH i.research ORDER BY i.tier, i.name")
-    List<Item> findAllWithRelations();
+    @Query("SELECT DISTINCT i FROM Item i LEFT JOIN FETCH i.materials LEFT JOIN FETCH i.resourceTypes LEFT JOIN FETCH i.research WHERE i.version.id = :versionId ORDER BY i.tier, i.name")
+    List<Item> findAllWithRelations(@Param("versionId") Long versionId);
 
-    @Query("SELECT i FROM Item i WHERE i.research IS NULL ORDER BY i.tier, i.name")
-    List<Item> findItemsWithoutResearch();
+    @Query("SELECT i FROM Item i WHERE i.research IS NULL AND i.version.id = :versionId ORDER BY i.tier, i.name")
+    List<Item> findItemsWithoutResearch(@Param("versionId") Long versionId);
 
-    @Query("SELECT DISTINCT i.type FROM Item i ORDER BY i.type")
-    List<String> findAllTypes();
+    @Query("SELECT DISTINCT i.type FROM Item i WHERE i.version.id = :versionId ORDER BY i.type")
+    List<String> findAllTypes(@Param("versionId") Long versionId);
 }

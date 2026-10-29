@@ -9,20 +9,21 @@ import java.util.List;
 import java.util.Set;
 
 @Entity
-@Table(name = "researches")
+@Table(name = "researches",
+        uniqueConstraints = @UniqueConstraint(name = "uk_researches_version_code", columnNames = {"version_id", "code"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "id")
+@EqualsAndHashCode(callSuper = false, of = "id")
 @ToString(of = {"name", "tier"})
-public class Research {
+public class Research extends VersionedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 30)
+    @Column(nullable = false, length = 30)
     private String code;
 
     @Column(nullable = false)

@@ -26,6 +26,7 @@ public class CharacteristicService {
     private final CharacteristicRepository characteristicRepository;
     private final AbilityRepository abilityRepository;
     private final SkillActionRepository skillActionRepository;
+    private final VersionContextService versionContext;
 
     @Transactional
     public CharacteristicDTO create(CharacteristicDTO dto) {
@@ -40,6 +41,7 @@ public class CharacteristicService {
                 .color(dto.color() != null ? dto.color() : DEFAULT_COLOR)
                 .build();
 
+        versionContext.stampNew(characteristic);
         return EntityMapper.toDTO(characteristicRepository.save(characteristic));
     }
 
@@ -56,6 +58,7 @@ public class CharacteristicService {
         characteristic.setName(dto.name());
         characteristic.setDescription(dto.description());
         characteristic.setColor(dto.color() != null ? dto.color() : DEFAULT_COLOR);
+        characteristic.markModifiedSinceParent();
 
         return EntityMapper.toDTO(characteristicRepository.save(characteristic));
     }
@@ -73,18 +76,19 @@ public class CharacteristicService {
 
     @Transactional(readOnly = true)
     public List<CharacteristicDTO> findAll() {
-        return mapWithUsageCounts(characteristicRepository.findAllWithLinkedSkills());
+        return mapWithUsageCounts(characteristicRepository.findAllWithLinkedSkills(versionContext.getActiveVersionId()));
     }
 
     @Transactional(readOnly = true)
     public List<CharacteristicDTO> search(String searchTerm) {
-        return mapWithUsageCounts(characteristicRepository.findByNameContainingIgnoreCase(searchTerm));
+        return mapWithUsageCounts(characteristicRepository.findByVersionIdAndNameContainingIgnoreCase(versionContext.getActiveVersionId(), searchTerm));
     }
 
     /** Two grouped queries fill linked action/ability counts — no per-row COUNT. */
     private List<CharacteristicDTO> mapWithUsageCounts(List<Characteristic> characteristics) {
-        var actionCounts = toCountMap(skillActionRepository.countActionsPerCharacteristic());
-        var abilityCounts = toCountMap(abilityRepository.countPerCharacteristic());
+        var versionId = versionContext.getActiveVersionId();
+        var actionCounts = toCountMap(skillActionRepository.countActionsPerCharacteristic(versionId));
+        var abilityCounts = toCountMap(abilityRepository.countPerCharacteristic(versionId));
         return characteristics.stream()
                 .map(c -> EntityMapper.toDTO(c, actionCounts.getOrDefault(c.getId(), 0), abilityCounts.getOrDefault(c.getId(), 0)))
                 .toList();
@@ -100,12 +104,12 @@ public class CharacteristicService {
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code) {
-        return characteristicRepository.existsByCode(code.toUpperCase());
+        return characteristicRepository.existsByCodeAndVersionId(code.toUpperCase(), versionContext.getActiveVersionId());
     }
 
     @Transactional(readOnly = true)
     public boolean existsByCode(String code, Long excludeId) {
-        return characteristicRepository.findByCode(code.toUpperCase())
+        return characteristicRepository.findByCodeAndVersionId(code.toUpperCase(), versionContext.getActiveVersionId())
                 .map(c -> !c.getId().equals(excludeId))
                 .orElse(false);
     }
@@ -128,7 +132,7 @@ public class CharacteristicService {
     }
 
     private void validateCodeUnique(String code, Long currentId) {
-        characteristicRepository.findByCode(code.toUpperCase()).ifPresent(existing -> {
+        characteristicRepository.findByCodeAndVersionId(code.toUpperCase(), versionContext.getActiveVersionId()).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new IllegalArgumentException("Characteristic code '%s' already exists".formatted(code));
             }

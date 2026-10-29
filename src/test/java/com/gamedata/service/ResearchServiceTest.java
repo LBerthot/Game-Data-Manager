@@ -18,6 +18,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,12 +27,14 @@ class ResearchServiceTest {
 
     @Mock private ResearchRepository researchRepository;
     @Mock private SkillRepository skillRepository;
+    @Mock private VersionContextService versionContext;
 
     private ResearchService researchService;
 
     @BeforeEach
     void setUp() {
-        researchService = new ResearchService(researchRepository, skillRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        researchService = new ResearchService(researchRepository, skillRepository, versionContext);
     }
 
     @Test
@@ -164,7 +167,7 @@ class ResearchServiceTest {
         var research1 = Research.builder().id(1L).name("Combat").tier(1).build();
         var research2 = Research.builder().id(2L).name("Crafting").tier(2).build();
 
-        when(researchRepository.findAllWithSkillAndPrerequisites()).thenReturn(List.of(research1, research2));
+        when(researchRepository.findAllWithSkillAndPrerequisites(1L)).thenReturn(List.of(research1, research2));
 
         var result = researchService.findAll();
 
@@ -175,7 +178,7 @@ class ResearchServiceTest {
     void findByTier_shouldReturnResearchesOfTier() {
         var research = Research.builder().id(1L).name("Combat").tier(2).build();
 
-        when(researchRepository.findByTierWithSkill(2)).thenReturn(List.of(research));
+        when(researchRepository.findByTierWithSkill(2, 1L)).thenReturn(List.of(research));
 
         var result = researchService.findByTier(2);
 
@@ -187,7 +190,7 @@ class ResearchServiceTest {
     void findBySkill_shouldReturnResearchesForSkill() {
         var research = Research.builder().id(1L).name("Combat").tier(1).build();
 
-        when(researchRepository.findBySkillIdWithSkill(1L)).thenReturn(List.of(research));
+        when(researchRepository.findBySkillIdWithSkill(1L, 1L)).thenReturn(List.of(research));
 
         var result = researchService.findBySkill(1L);
 
@@ -198,7 +201,7 @@ class ResearchServiceTest {
     void search_shouldReturnMatchingResearches() {
         var research = Research.builder().id(1L).name("Advanced Weapons").tier(3).build();
 
-        when(researchRepository.findByNameContainingWithSkill("Weap")).thenReturn(List.of(research));
+        when(researchRepository.findByNameContainingWithSkill("Weap", 1L)).thenReturn(List.of(research));
 
         var result = researchService.search("Weap");
 
@@ -209,7 +212,7 @@ class ResearchServiceTest {
     void findRootResearches_shouldReturnRootResearches() {
         var research = Research.builder().id(1L).name("Basic").tier(1).build();
 
-        when(researchRepository.findRootResearches()).thenReturn(List.of(research));
+        when(researchRepository.findRootResearches(1L)).thenReturn(List.of(research));
 
         var result = researchService.findRootResearches();
 
@@ -220,7 +223,7 @@ class ResearchServiceTest {
     void findResearchesUnlockedBy_shouldReturnUnlockedResearches() {
         var research = Research.builder().id(2L).name("Advanced").tier(2).build();
 
-        when(researchRepository.findResearchesUnlockedBy(1L)).thenReturn(List.of(research));
+        when(researchRepository.findResearchesUnlockedBy(1L, 1L)).thenReturn(List.of(research));
 
         var result = researchService.findResearchesUnlockedBy(1L);
 
@@ -231,7 +234,7 @@ class ResearchServiceTest {
     void findIsolatedResearches_shouldReturnIsolatedResearches() {
         var research = Research.builder().id(1L).name("Isolated").tier(1).build();
 
-        when(researchRepository.findIsolatedResearches()).thenReturn(List.of(research));
+        when(researchRepository.findIsolatedResearches(1L)).thenReturn(List.of(research));
 
         var result = researchService.findIsolatedResearches();
 
@@ -263,7 +266,7 @@ class ResearchServiceTest {
         dependent.getPrerequisites().add(research);
 
         when(researchRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(research));
-        when(researchRepository.findResearchesUnlockedBy(1L)).thenReturn(List.of(dependent));
+        when(researchRepository.findResearchesUnlockedBy(1L, 1L)).thenReturn(List.of(dependent));
 
         researchService.delete(1L);
 
@@ -318,7 +321,7 @@ class ResearchServiceTest {
         var research1 = Research.builder().id(1L).name("Basic").tier(1).build();
         var research2 = Research.builder().id(2L).name("Advanced").tier(2).prerequisites(Set.of(research1)).build();
 
-        when(researchRepository.findAllWithSkillAndPrerequisites()).thenReturn(List.of(research1, research2));
+        when(researchRepository.findAllWithSkillAndPrerequisites(1L)).thenReturn(List.of(research1, research2));
 
         var result = researchService.findAll();
 

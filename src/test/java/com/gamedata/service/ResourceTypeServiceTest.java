@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,12 +24,14 @@ import static org.mockito.Mockito.when;
 class ResourceTypeServiceTest {
 
     @Mock private ResourceTypeRepository resourceTypeRepository;
+    @Mock private VersionContextService versionContext;
 
     private ResourceTypeService resourceTypeService;
 
     @BeforeEach
     void setUp() {
-        resourceTypeService = new ResourceTypeService(resourceTypeRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        resourceTypeService = new ResourceTypeService(resourceTypeRepository, versionContext);
     }
 
     @Test
@@ -149,7 +152,7 @@ class ResourceTypeServiceTest {
         var rt1 = ResourceType.builder().id(1L).name("Metal").build();
         var rt2 = ResourceType.builder().id(2L).name("Wood").build();
 
-        when(resourceTypeRepository.findAllWithMaterials()).thenReturn(List.of(rt1, rt2));
+        when(resourceTypeRepository.findAllWithMaterials(1L)).thenReturn(List.of(rt1, rt2));
 
         var result = resourceTypeService.findAll();
 
@@ -160,7 +163,7 @@ class ResourceTypeServiceTest {
     void search_shouldReturnMatchingResourceTypes() {
         var rt = ResourceType.builder().id(1L).name("Metal").build();
 
-        when(resourceTypeRepository.findByNameContainingIgnoreCase("Met")).thenReturn(List.of(rt));
+        when(resourceTypeRepository.findByVersionIdAndNameContainingIgnoreCase(1L, "Met")).thenReturn(List.of(rt));
 
         var result = resourceTypeService.search("Met");
 
@@ -201,7 +204,7 @@ class ResourceTypeServiceTest {
                 .materials(List.of(material))
                 .build();
 
-        when(resourceTypeRepository.findAllWithMaterials()).thenReturn(List.of(rt));
+        when(resourceTypeRepository.findAllWithMaterials(1L)).thenReturn(List.of(rt));
 
         var result = resourceTypeService.findAll();
 

@@ -7,20 +7,21 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "skills")
+@Table(name = "skills",
+        uniqueConstraints = @UniqueConstraint(name = "uk_skills_version_code", columnNames = {"version_id", "code"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "id")
+@EqualsAndHashCode(callSuper = false, of = "id")
 @ToString(of = "name")
-public class Skill {
+public class Skill extends VersionedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, length = 20)
     private String code;
 
     @Column(nullable = false)

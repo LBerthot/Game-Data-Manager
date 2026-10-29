@@ -21,6 +21,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,12 +32,14 @@ class ItemServiceTest {
     @Mock private MaterialRepository materialRepository;
     @Mock private ResourceTypeRepository resourceTypeRepository;
     @Mock private ResearchRepository researchRepository;
+    @Mock private VersionContextService versionContext;
 
     private ItemService itemService;
 
     @BeforeEach
     void setUp() {
-        itemService = new ItemService(itemRepository, materialRepository, resourceTypeRepository, researchRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        itemService = new ItemService(itemRepository, materialRepository, resourceTypeRepository, researchRepository, versionContext);
     }
 
     @Test
@@ -53,6 +56,7 @@ class ItemServiceTest {
         assertThat(result.name()).isEqualTo("Sword");
         assertThat(result.type()).isEqualTo("Weapon");
         verify(itemRepository).save(any(Item.class));
+        verify(versionContext).stampNew(any(Item.class));
     }
 
     @Test
@@ -116,6 +120,23 @@ class ItemServiceTest {
     }
 
     @Test
+    void update_shouldPreserveProvenanceAndFlagCopiedRow() {
+        var inputDto = new ItemDTO(1L, "SWORD", "Updated Sword", "Weapon", 2, "Updated", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        var existingItem = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).description("Old").build();
+        existingItem.setOriginId(42L);
+        existingItem.setOriginVersionId(7L);
+
+        when(itemRepository.findByIdWithRelations(1L)).thenReturn(Optional.of(existingItem));
+        when(itemRepository.save(any(Item.class))).thenReturn(existingItem);
+
+        itemService.update(inputDto);
+
+        assertThat(existingItem.getOriginId()).isEqualTo(42L);
+        assertThat(existingItem.getOriginVersionId()).isEqualTo(7L);
+        assertThat(existingItem.isModifiedSinceParent()).isTrue();
+    }
+
+    @Test
     void update_withNonExistentId_shouldThrowException() {
         var inputDto = new ItemDTO(999L, "SWORD", "Sword", "Weapon", 1, "", Set.of(), List.of(), Set.of(), List.of(), null, null);
 
@@ -158,7 +179,7 @@ class ItemServiceTest {
         var item1 = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).build();
         var item2 = Item.builder().id(2L).name("Shield").type("Armor").tier(1).build();
 
-        when(itemRepository.findAllWithRelations()).thenReturn(List.of(item1, item2));
+        when(itemRepository.findAllWithRelations(1L)).thenReturn(List.of(item1, item2));
 
         var result = itemService.findAll();
 
@@ -169,7 +190,7 @@ class ItemServiceTest {
     void findByTier_shouldReturnItemsOfTier() {
         var item = Item.builder().id(1L).name("Sword").type("Weapon").tier(2).build();
 
-        when(itemRepository.findByTierOrderByName(2)).thenReturn(List.of(item));
+        when(itemRepository.findByVersionIdAndTierOrderByName(1L, 2)).thenReturn(List.of(item));
 
         var result = itemService.findByTier(2);
 
@@ -181,7 +202,7 @@ class ItemServiceTest {
     void findByType_shouldReturnItemsOfType() {
         var item = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).build();
 
-        when(itemRepository.findByTypeOrderByTierAscNameAsc("Weapon")).thenReturn(List.of(item));
+        when(itemRepository.findByVersionIdAndTypeOrderByTierAscNameAsc(1L, "Weapon")).thenReturn(List.of(item));
 
         var result = itemService.findByType("Weapon");
 
@@ -193,7 +214,7 @@ class ItemServiceTest {
     void findByResearch_shouldReturnItemsForResearch() {
         var item = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).build();
 
-        when(itemRepository.findByResearchIdOrderByName(1L)).thenReturn(List.of(item));
+        when(itemRepository.findByVersionIdAndResearchIdOrderByName(1L, 1L)).thenReturn(List.of(item));
 
         var result = itemService.findByResearch(1L);
 
@@ -204,7 +225,7 @@ class ItemServiceTest {
     void search_shouldReturnMatchingItems() {
         var item = Item.builder().id(1L).name("Sword").type("Weapon").tier(1).build();
 
-        when(itemRepository.findByNameContainingIgnoreCase("Swo")).thenReturn(List.of(item));
+        when(itemRepository.findByVersionIdAndNameContainingIgnoreCase(1L, "Swo")).thenReturn(List.of(item));
 
         var result = itemService.search("Swo");
 
@@ -213,7 +234,7 @@ class ItemServiceTest {
 
     @Test
     void getAllTypes_shouldReturnAllTypes() {
-        when(itemRepository.findAllTypes()).thenReturn(List.of("Weapon", "Armor", "Tool"));
+        when(itemRepository.findAllTypes(1L)).thenReturn(List.of("Weapon", "Armor", "Tool"));
 
         var result = itemService.getAllTypes();
 
@@ -224,7 +245,7 @@ class ItemServiceTest {
     void findItemsWithoutResearch_shouldReturnOrphanItems() {
         var item = Item.builder().id(1L).name("Orphan").type("Misc").tier(1).build();
 
-        when(itemRepository.findItemsWithoutResearch()).thenReturn(List.of(item));
+        when(itemRepository.findItemsWithoutResearch(1L)).thenReturn(List.of(item));
 
         var result = itemService.findItemsWithoutResearch();
 

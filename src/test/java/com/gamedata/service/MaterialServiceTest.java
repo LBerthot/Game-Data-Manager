@@ -17,6 +17,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,11 +29,15 @@ class MaterialServiceTest {
     @Mock
     private ResourceTypeRepository resourceTypeRepository;
 
+    @Mock
+    private VersionContextService versionContext;
+
     private MaterialService materialService;
 
     @BeforeEach
     void setUp() {
-        materialService = new MaterialService(materialRepository, resourceTypeRepository);
+        lenient().when(versionContext.getActiveVersionId()).thenReturn(1L);
+        materialService = new MaterialService(materialRepository, resourceTypeRepository, versionContext);
     }
 
     @Test
@@ -120,7 +125,7 @@ class MaterialServiceTest {
         Material material2 = new Material("Steel", 2);
         material2.setId(2L);
 
-        when(materialRepository.findByTierOrderByName(2)).thenReturn(List.of(material1, material2));
+        when(materialRepository.findByVersionIdAndTierOrderByName(1L, 2)).thenReturn(List.of(material1, material2));
 
         List<MaterialDTO> result = materialService.findByTier(2);
 
@@ -138,7 +143,7 @@ class MaterialServiceTest {
         material.setId(1L);
         material.setResourceType(resourceType);
 
-        when(materialRepository.findByResourceTypeIdOrderByName(1L)).thenReturn(List.of(material));
+        when(materialRepository.findByVersionIdAndResourceTypeIdOrderByName(1L, 1L)).thenReturn(List.of(material));
 
         List<MaterialDTO> result = materialService.findByResourceType(1L);
 
