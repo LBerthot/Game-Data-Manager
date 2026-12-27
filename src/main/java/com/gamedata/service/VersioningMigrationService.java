@@ -82,12 +82,19 @@ public class VersioningMigrationService {
         int total = 0;
         for (var table : VERSIONED_TABLES) {
             int updated = entityManager.createNativeQuery(
-                            "UPDATE " + table + " SET version_id = :versionId WHERE version_id IS NULL")
+                            "UPDATE " + table + " SET version_id = :versionId, modified_since_parent = FALSE WHERE version_id IS NULL")
                     .setParameter("versionId", versionId)
                     .executeUpdate();
             total += updated;
             if (updated > 0) {
                 log.info("Backfilled {} row(s) of {} into Core 1.0", updated, table);
+            }
+
+            int repaired = entityManager.createNativeQuery(
+                            "UPDATE " + table + " SET modified_since_parent = FALSE WHERE modified_since_parent IS NULL")
+                    .executeUpdate();
+            if (repaired > 0) {
+                log.info("Repaired {} row(s) of {} with null modified_since_parent", repaired, table);
             }
         }
         log.info("Version backfill complete: {} row(s) attached to Core 1.0", total);
@@ -153,13 +160,13 @@ public class VersioningMigrationService {
     }
 
     /**
-     * H2 names the backing index {@code <constraint>_INDEX_<n>}, so an index name
-     * from DatabaseMetaData is not necessarily the constraint name: try the
-     * stripped constraint name, the raw name as constraint, then DROP INDEX.
+     * H2 names the backing index {@code <constraint>_INDEX_<hex table id>}, so an
+     * index name from DatabaseMetaData is not necessarily the constraint name: try
+     * the stripped constraint name, the raw name as constraint, then DROP INDEX.
      */
     private void dropIndex(java.sql.Connection connection, UniqueIndex index) throws java.sql.SQLException {
         var candidates = new ArrayList<String>();
-        var stripped = index.indexName().replaceAll("_INDEX_\\d+$", "");
+        var stripped = index.indexName().replaceAll("_INDEX_[0-9A-Fa-f]+$", "");
         if (!stripped.equals(index.indexName())) {
             candidates.add("ALTER TABLE %s DROP CONSTRAINT %s".formatted(index.tableName(), stripped));
         }

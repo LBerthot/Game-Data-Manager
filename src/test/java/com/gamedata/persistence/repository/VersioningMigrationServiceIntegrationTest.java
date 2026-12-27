@@ -84,6 +84,11 @@ class VersioningMigrationServiceIntegrationTest {
         var item = Item.builder().code("SWORD").name("Sword").type("Weapon").tier(1).build();
         itemRepository.save(item);
         entityManager.flush();
+        entityManager.createNativeQuery(
+                        "UPDATE items SET version_id = NULL, modified_since_parent = NULL WHERE id = :id")
+                .setParameter("id", item.getId())
+                .executeUpdate();
+        entityManager.clear();
 
         migrationService.migrate();
         entityManager.clear();
@@ -92,6 +97,29 @@ class VersioningMigrationServiceIntegrationTest {
         assertThat(reloaded).isPresent();
         var coreVersion = dataVersionRepository.findAll().getFirst();
         assertThat(reloaded.get().getVersion().getId()).isEqualTo(coreVersion.getId());
+        assertThat(reloaded.get().isModifiedSinceParent()).isFalse();
+    }
+
+    @Test
+    void migrate_shouldRepairNullModifiedFlagOnAlreadyVersionedRows() {
+        migrationService.migrate();
+        var coreVersion = dataVersionRepository.findAll().getFirst();
+        var item = Item.builder().code("SWORD").name("Sword").type("Weapon").tier(1).build();
+        itemRepository.save(item);
+        entityManager.flush();
+        entityManager.createNativeQuery(
+                        "UPDATE items SET version_id = :versionId, modified_since_parent = NULL WHERE id = :id")
+                .setParameter("versionId", coreVersion.getId())
+                .setParameter("id", item.getId())
+                .executeUpdate();
+        entityManager.clear();
+
+        migrationService.migrate();
+
+        var nullFlags = ((Number) entityManager.createNativeQuery(
+                        "SELECT COUNT(*) FROM items WHERE modified_since_parent IS NULL")
+                .getSingleResult()).longValue();
+        assertThat(nullFlags).isZero();
     }
 
     @Test
