@@ -2,9 +2,9 @@
 
 > Desktop application for managing, analyzing and visualizing video game data (researches, items, materials, resources, skills...)
 
-![Java](https://img.shields.io/badge/Java-21-orange)
-![JavaFX](https://img.shields.io/badge/JavaFX-21-blue)
-![H2](https://img.shields.io/badge/Database-H2-green)
+![Java](https://img.shields.io/badge/Java-25-orange)
+![JavaFX](https://img.shields.io/badge/JavaFX-27-blue)
+![H2](https://img.shields.io/badge/Database-H2%202.5.252-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
@@ -12,13 +12,13 @@
 ## Quick Start
 
 ### Prerequisites (REQUIS)
-- **Java JDK 21** ou superieur — https://adoptium.net/
+- **Java JDK 25** ou superieur — https://adoptium.net/
 - **Apache Maven 3.8+** — https://maven.apache.org/download.cgi
 
 ### Premier lancement (build necessaire)
 ```bash
 # Windows — Build + lancement automatique
-build.bat
+"build and run.bat"
 ```
 
 ### Lancements suivants (sans rebuild)
@@ -33,10 +33,10 @@ run.bat
 mvn package -DskipTests
 
 # Lancement uniquement (si deja build)
-java --enable-preview -jar target/game-data-manager-1.0.0.jar
+java -jar target/game-data-manager-1.0.0.jar
 
 # Build + lancement manuel
-mvn package -DskipTests && java --enable-preview -jar target/game-data-manager-1.0.0.jar
+mvn package -DskipTests && java -jar target/game-data-manager-1.0.0.jar
 ```
 
 ---
@@ -69,8 +69,8 @@ mvn package -DskipTests && java --enable-preview -jar target/game-data-manager-1
 - Import avec verification d'integrite
 
 ### Architecture technique
-- **Java 21** avec preview features (var, records, pattern matching)
-- **JavaFX 21** — Interface moderne avec themes clair/sombre
+- **Java 25 (LTS)** — records, pattern matching et APIs modernes
+- **JavaFX 27** — Interface moderne avec themes clair/sombre
 - **Spring Data JPA** — Repositories avec Hibernate
 - **H2 Database** — Base embarquee fichier (mode offline)
 - **Lombok** — Reduction du boilerplate
@@ -126,14 +126,14 @@ mvn test
 
 | Couche | Technologie |
 |--------|-------------|
-| Langage | Java 21 (LTS) |
-| UI | JavaFX 21 |
-| Persistance | H2 Database (fichier) |
-| ORM | JPA / Hibernate |
-| Repositories | Spring Data JPA |
-| DI | Spring Core 6 |
+| Langage | Java 25 (LTS) |
+| UI | JavaFX 27.0.1.1 |
+| Persistance | H2 Database 2.5.252 (fichier) |
+| ORM | JPA / Hibernate 7.4.18 |
+| Repositories | Spring Data JPA 4.2.1 |
+| DI | Spring Framework 7.1.1 |
 | Build | Maven 3.8+ |
-| Tests | JUnit 5 + Mockito + AssertJ |
+| Tests | JUnit 6 + Mockito + AssertJ |
 
 ### Pourquoi ce stack ?
 - **Offline first** — Aucune connexion internet requise

@@ -17,7 +17,7 @@ java -version >nul 2>&1
 if errorlevel 1 (
     echo.
     echo   ERREUR: Java non trouve.
-    echo   Installez Java 21+ depuis https://adoptium.net/
+    echo   Installez Java 25+ depuis https://adoptium.net/
     echo.
     pause
     exit
@@ -54,7 +54,7 @@ if not exist "target\game-data-manager-1.0.0.jar" (
 echo   Lancement de l'application...
 echo.
 
-java --enable-preview -jar "target\game-data-manager-1.0.0.jar"
+java -jar "target\game-data-manager-1.0.0.jar"
 
 echo.
 echo   ========================================

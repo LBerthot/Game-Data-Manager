@@ -9,8 +9,7 @@ module com.gamedata {
     requires com.h2database;
     requires com.zaxxer.hikari;
 
-    requires com.fasterxml.jackson.databind;
-    requires com.fasterxml.jackson.datatype.jsr310;
+    requires tools.jackson.databind;
     requires com.opencsv;
 
     requires org.slf4j;
@@ -28,7 +27,7 @@ module com.gamedata {
     opens com.gamedata to javafx.fxml, spring.core, spring.beans, spring.context;
     opens com.gamedata.config to spring.core, spring.beans, spring.context;
     opens com.gamedata.domain.entity to org.hibernate.orm.core, javafx.base, spring.core;
-    opens com.gamedata.domain.dto to com.fasterxml.jackson.databind, javafx.base;
+    opens com.gamedata.domain.dto to tools.jackson.databind, javafx.base;
     opens com.gamedata.persistence.repository to spring.core, spring.beans, spring.context, spring.data.jpa, spring.data.commons, spring.aop;
     opens com.gamedata.service to spring.core, spring.beans, spring.context, spring.aop;
     opens com.gamedata.ui to javafx.fxml;

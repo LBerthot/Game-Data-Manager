@@ -53,7 +53,6 @@ public class JpaConfig {
 
     private Properties hibernateProperties() {
         var props = new Properties();
-        props.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
         props.setProperty("hibernate.hbm2ddl.auto", "update");
         props.setProperty("hibernate.show_sql", "false");
         props.setProperty("hibernate.format_sql", "true");
