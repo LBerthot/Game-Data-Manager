@@ -1,5 +1,7 @@
 package com.gamedata.ui.views;
 
+import com.gamedata.config.SpringContext;
+import com.gamedata.service.VersionContextService;
 import com.gamedata.ui.components.ActionBar;
 import com.gamedata.ui.components.TableSortHelper;
 import javafx.collections.FXCollections;
@@ -18,7 +20,6 @@ import java.util.List;
 /**
  * Shared skeleton of the entity CRUD views: title + action bar (search, add/edit/
  * delete/refresh) + filtered/sorted table + double-click edit + delete confirmation.
- *
  * Subclasses initialize their services and filter controls in their constructor,
  * then must call {@link #initialize(Node...)} — which builds the columns, mounts
  * the table and performs the first load.
@@ -76,9 +77,13 @@ public abstract class AbstractCrudView<T> extends VBox implements RefreshableVie
 
     @Override
     public void refresh() {
+        editable = SpringContext.getBean(VersionContextService.class).isActiveVersionEditable();
+        actionBar.setEditable(editable);
         items.setAll(loadItems());
         afterRefresh();
     }
+
+    private boolean editable = true;
 
     /** Optional hook invoked after each data load (e.g. to rebuild filter combos). */
     protected void afterRefresh() {
@@ -114,6 +119,9 @@ public abstract class AbstractCrudView<T> extends VBox implements RefreshableVie
     }
 
     private void editSelected() {
+        if (!editable) {
+            return;
+        }
         var selected = tableView.getSelectionModel().getSelectedItem();
         if (selected != null) {
             openDialog(selected);

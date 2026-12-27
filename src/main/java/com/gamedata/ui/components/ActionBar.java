@@ -15,6 +15,8 @@ public class ActionBar extends HBox {
     private final Button editButton;
     private final Button deleteButton;
     private final Button refreshButton;
+    private boolean editable = true;
+    private boolean hasSelection;
 
     public ActionBar() {
         setSpacing(10);
@@ -44,7 +46,19 @@ public class ActionBar extends HBox {
     }
 
     public void setSelectionState(boolean hasSelection) {
-        editButton.setDisable(!hasSelection);
-        deleteButton.setDisable(!hasSelection);
+        this.hasSelection = hasSelection;
+        updateButtons();
+    }
+
+    /** Read-only context: mutation buttons stay disabled regardless of selection. */
+    public void setEditable(boolean editable) {
+        this.editable = editable;
+        updateButtons();
+    }
+
+    private void updateButtons() {
+        addButton.setDisable(!editable);
+        editButton.setDisable(!editable || !hasSelection);
+        deleteButton.setDisable(!editable || !hasSelection);
     }
 }

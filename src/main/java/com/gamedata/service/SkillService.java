@@ -32,6 +32,7 @@ public class SkillService {
 
     @Transactional
     public SkillDTO create(SkillDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating skill: {}", dto.name());
         validateSkill(dto);
         validateCodeUnique(dto.code(), null);
@@ -51,6 +52,7 @@ public class SkillService {
 
     @Transactional
     public SkillDTO update(SkillDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating skill: {}", dto.id());
         validateSkill(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -107,6 +109,7 @@ public class SkillService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting skill: {}", id);
         skillRepository.deleteById(id);
     }

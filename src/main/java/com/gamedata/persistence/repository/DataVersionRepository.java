@@ -18,4 +18,9 @@ public interface DataVersionRepository extends JpaRepository<DataVersion, Long> 
 
     @Query("SELECT v FROM DataVersion v JOIN FETCH v.dataPackage WHERE v.dataPackage.id = :packageId AND v.versionCode = :versionCode")
     Optional<DataVersion> findByPackageIdAndVersionCode(@Param("packageId") Long packageId, @Param("versionCode") String versionCode);
+
+    @Query("SELECT v FROM DataVersion v JOIN FETCH v.dataPackage ORDER BY v.dataPackage.name, v.versionNumber")
+    List<DataVersion> findAllWithPackage();
+
+    boolean existsByParentVersionId(Long parentVersionId);
 }

@@ -30,6 +30,7 @@ public class CharacteristicService {
 
     @Transactional
     public CharacteristicDTO create(CharacteristicDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating characteristic: {} ({})", dto.name(), dto.code());
         validateCharacteristic(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -47,6 +48,7 @@ public class CharacteristicService {
 
     @Transactional
     public CharacteristicDTO update(CharacteristicDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating characteristic: {}", dto.id());
         validateCharacteristic(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -65,6 +67,7 @@ public class CharacteristicService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting characteristic: {}", id);
         characteristicRepository.deleteById(id);
     }

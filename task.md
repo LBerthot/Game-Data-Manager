@@ -110,22 +110,22 @@ Audit du code existant réalisé avant la refonte (branche `feature/versioning` 
 
 ---
 
-## Itération 2 — Cycle de vie des versions
+## Itération 2 — Cycle de vie des versions ✅ (code terminé, vérif manuelle en cours)
 
 **Services**
-- [ ] `create(parent, code, description)` : copie complète des rows du parent (toutes tables), remap des références internes (item.materialIds/researchId/resourceTypeIds, research.skillId/prerequisiteIds, material.resourceTypeId, ability.skillId, skillAction.skillId, links, distributions), `originId`/`originVersionId` = source, `modifiedSinceParent=false`, versionNumber auto
-- [ ] Fork : création depuis n'importe quelle version (parent au choix, défaut = dernière du package)
-- [ ] Activation : toggle persistant + règle (dernière version du package = éditable sans activation)
-- [ ] Suppression : règles forks/dépendants/package (cf. modèle validé)
-- [ ] `ContextService` : switch persisté, `isEditable`, infos contexte
+- [x] `create(parent, code, description)` : copie complète des rows du parent (toutes tables), remap des références internes (item.materialIds/researchId/resourceTypeIds, research.skillId/prerequisiteIds, material.resourceTypeId, ability.skillId, skillAction.skillId, links, distributions), `originId`/`originVersionId` = source, `modifiedSinceParent=false`, versionNumber auto
+- [x] Fork : création depuis n'importe quelle version du même package (parent au choix, défaut = dernière du package)
+- [x] Activation : toggle persistant + règle (dernière version du package = éditable sans activation) + enforcement `assertActiveVersionEditable` dans les 8 services CRUD
+- [x] Suppression : règles forks/dépendants/package (cf. modèle validé) + auto-switch du contexte vers le parent quand la version active est supprimée
+- [x] `ContextService` : switch persisté, `isEditable`, infos contexte
 
 **UI minimale**
-- [ ] Combo contexte dans la toolbar (package • version) + badge
-- [ ] Dialog "Nouvelle version" (parent prérempli, code, description)
-- [ ] Dialog de confirmation d'activation sur version non-dernière
-- [ ] Refresh global des vues au switch
+- [x] Combo contexte dans la toolbar (package • version) + badge (`ContextBar`) + bouton suppression avec confirmation
+- [x] Dialog "Nouvelle version" (parent prérempli, code, description) + switch auto vers la version créée
+- [x] Dialog de confirmation d'activation sur version non-dernière
+- [x] Refresh global des vues au switch + boutons Add/Edit/Delete désactivés en lecture seule (`ActionBar`)
 
-**Tests** — copie/remap (toutes références), fork, activation, suppression (règles), switch.
+**Tests** ✅ — copie/remap (toutes références), fork, activation, suppression (règles), switch : 11 tests d'intégration lifecycle + 10 tests contexte + 3 tests de garde. 330 tests verts au total.
 
 **✅ Test manuel**
 1. Créer Core 1.1 → copie conforme de 1.0

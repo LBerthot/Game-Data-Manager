@@ -1,5 +1,6 @@
 package com.gamedata.ui;
 
+import com.gamedata.ui.components.ContextBar;
 import com.gamedata.ui.components.ExportImportBar;
 import com.gamedata.ui.views.*;
 import javafx.geometry.Insets;
@@ -19,6 +20,7 @@ public class MainView extends BorderPane {
 
     private final StackPane contentArea;
     private final Map<String, Node> views = new HashMap<>();
+    private final ContextBar contextBar;
     private Node currentView;
     private Button activeButton;
 
@@ -29,11 +31,22 @@ public class MainView extends BorderPane {
         contentArea = new StackPane();
         contentArea.getStyleClass().add("content-area");
 
-        setTop(new ExportImportBar(this::refreshCurrentView));
+        contextBar = new ContextBar(this::refreshAllViews);
+        setTop(new VBox(new ExportImportBar(this::refreshCurrentView), contextBar));
         setLeft(sidebar);
         setCenter(contentArea);
 
         showView("dashboard", DashboardView::new);
+    }
+
+    /** Context switched: every instantiated view reloads against the new active version. */
+    private void refreshAllViews() {
+        contextBar.refresh();
+        views.values().forEach(view -> {
+            if (view instanceof RefreshableView refreshable) {
+                refreshable.refresh();
+            }
+        });
     }
 
     private VBox createSidebar() {

@@ -35,6 +35,7 @@ public class ItemService {
 
     @Transactional
     public ItemDTO create(ItemDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating item: {}", dto.name());
         validateItem(dto);
         validateCodeUnique(dto.code(), null);
@@ -57,6 +58,7 @@ public class ItemService {
 
     @Transactional
     public ItemDTO update(ItemDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating item: {}", dto.id());
         validateItem(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -104,6 +106,7 @@ public class ItemService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting item: {}", id);
         itemRepository.deleteById(id);
     }

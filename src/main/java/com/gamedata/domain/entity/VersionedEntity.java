@@ -17,6 +17,8 @@ import lombok.Setter;
 @Setter
 public abstract class VersionedEntity {
 
+    public abstract Long getId();
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "version_id")
     private DataVersion version;
@@ -30,7 +32,6 @@ public abstract class VersionedEntity {
     @Column(name = "modified_since_parent")
     private boolean modifiedSinceParent = false;
 
-    /** Copied rows (with an origin) are flagged once edited; origin rows stay untouched. */
     public void markModifiedSinceParent() {
         if (originId != null) modifiedSinceParent = true;
     }

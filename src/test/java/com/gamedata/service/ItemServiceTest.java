@@ -21,6 +21,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -313,5 +314,36 @@ class ItemServiceTest {
         assertThatThrownBy(() -> itemService.create(inputDto))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Research not found");
+    }
+
+    // --- editability guard wiring ---
+
+    @Test
+    void create_withReadOnlyVersion_shouldBeBlockedByGuard() {
+        var inputDto = new ItemDTO(null, "SWORD", "Sword", "Weapon", 1, "Desc", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        doThrow(new IllegalStateException("read-only")).when(versionContext).assertActiveVersionEditable();
+
+        assertThatThrownBy(() -> itemService.create(inputDto))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+    }
+
+    @Test
+    void update_withReadOnlyVersion_shouldBeBlockedByGuard() {
+        var inputDto = new ItemDTO(1L, "SWORD", "Sword", "Weapon", 1, "Desc", Set.of(), List.of(), Set.of(), List.of(), null, null);
+        doThrow(new IllegalStateException("read-only")).when(versionContext).assertActiveVersionEditable();
+
+        assertThatThrownBy(() -> itemService.update(inputDto))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+    }
+
+    @Test
+    void delete_withReadOnlyVersion_shouldBeBlockedByGuard() {
+        doThrow(new IllegalStateException("read-only")).when(versionContext).assertActiveVersionEditable();
+
+        assertThatThrownBy(() -> itemService.delete(1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
     }
 }

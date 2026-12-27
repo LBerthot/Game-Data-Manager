@@ -28,6 +28,7 @@ public class AbilityService {
 
     @Transactional
     public AbilityDTO create(AbilityDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating ability: {} for skill {} / characteristic {}", dto.name(), dto.skillId(), dto.characteristicId());
         validateAbility(dto);
         validateCodeUnique(dto.code(), null);
@@ -52,6 +53,7 @@ public class AbilityService {
 
     @Transactional
     public AbilityDTO update(AbilityDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating ability: {}", dto.id());
         validateAbility(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -77,6 +79,7 @@ public class AbilityService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting ability: {}", id);
         abilityRepository.deleteById(id);
     }

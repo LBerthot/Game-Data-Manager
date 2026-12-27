@@ -21,6 +21,7 @@ public class ResourceTypeService {
 
     @Transactional
     public ResourceTypeDTO create(ResourceTypeDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating resource type: {}", dto.name());
         validateResourceType(dto);
         validateCodeUnique(dto.code(), null);
@@ -41,6 +42,7 @@ public class ResourceTypeService {
 
     @Transactional
     public ResourceTypeDTO update(ResourceTypeDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating resource type: {}", dto.id());
         validateResourceType(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -61,6 +63,7 @@ public class ResourceTypeService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting resource type: {}", id);
         var resourceType = resourceTypeRepository.findByIdWithMaterials(id).orElseThrow(() -> new IllegalArgumentException("Resource type not found: %d".formatted(id)));
 

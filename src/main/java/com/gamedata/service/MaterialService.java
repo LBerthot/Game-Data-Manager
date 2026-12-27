@@ -25,6 +25,7 @@ public class MaterialService {
 
     @Transactional
     public MaterialDTO create(MaterialDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating material: {}", dto.name());
         validateMaterial(dto);
         validateCodeUnique(dto.code(), null);
@@ -43,6 +44,7 @@ public class MaterialService {
 
     @Transactional
     public MaterialDTO update(MaterialDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating material: {}", dto.id());
         validateMaterial(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -65,6 +67,7 @@ public class MaterialService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting material: {}", id);
         materialRepository.deleteById(id);
     }

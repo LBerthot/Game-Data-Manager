@@ -30,6 +30,7 @@ public class ResearchService {
 
     @Transactional
     public ResearchDTO create(ResearchDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Creating research: {}", dto.name());
         validateResearch(dto);
         validateCodeUnique(dto.code(), null);
@@ -50,6 +51,7 @@ public class ResearchService {
 
     @Transactional
     public ResearchDTO update(ResearchDTO dto) {
+        versionContext.assertActiveVersionEditable();
         log.info("Updating research: {}", dto.id());
         validateResearch(dto);
         validateCodeUnique(dto.code(), dto.id());
@@ -105,6 +107,7 @@ public class ResearchService {
 
     @Transactional
     public void delete(Long id) {
+        versionContext.assertActiveVersionEditable();
         log.info("Deleting research: {}", id);
         var research = researchRepository.findByIdWithRelations(id).orElseThrow(() -> new IllegalArgumentException("Research not found: %d".formatted(id)));
 
