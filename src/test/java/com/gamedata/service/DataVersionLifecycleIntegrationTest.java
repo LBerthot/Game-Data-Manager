@@ -56,8 +56,7 @@ class DataVersionLifecycleIntegrationTest {
                 researchRepository, materialRepository, itemRepository, skillActionRepository, abilityRepository,
                 linkRepository, distributionRepository);
         dataVersionService = new DataVersionService(dataVersionRepository, dataPackageRepository, versionDependencyRepository,
-                versionCopyService, versionContextService, itemRepository, materialRepository, researchRepository,
-                abilityRepository, skillRepository, characteristicRepository, resourceTypeRepository);
+                versionCopyService, versionContextService, entityManager);
 
         var pkg = dataPackageRepository.save(DataPackage.builder().code("CORE").name("Core").type(PackageType.CORE).build());
         v1 = dataVersionRepository.save(DataVersion.builder().dataPackage(pkg).versionCode("1.0").versionNumber(1).build());

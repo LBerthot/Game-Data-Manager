@@ -30,8 +30,8 @@ Le U n'est pas lié à un commit : il est **symbolique** — il marque l'ouvertu
 
 ## Quand tagger
 
-- Aux **jalons** (itération validée, fix significatif), pas à chaque commit.
-- Tags annotés : `git tag -a v2.2.0 <sha> -m "..."`.
+- **Versions majeures uniquement** (complétion d'un chantier / état release) — les incréments X et Z restent traceables par les préfixes de commit, inutile de les taguer.
+- Tags annotés : `git tag -a v2.0.0 <sha> -m "..."`.
 - Ne pas squash-merger une branche portant des tags, sinon ils disparaissent de l'historique de `main`.
 
 ## Historique des versions

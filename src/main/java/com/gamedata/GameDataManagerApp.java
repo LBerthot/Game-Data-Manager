@@ -46,6 +46,7 @@ public class GameDataManagerApp extends Application {
             primaryStage.setY(y);
             primaryStage.setMinWidth(800);
             primaryStage.setMinHeight(700);
+            primaryStage.setMaximized(true);
 
             primaryStage.show();
             log.info("Application started successfully at {}x{} (centered)", (int) width, (int) height);

@@ -32,7 +32,11 @@ public class MainView extends BorderPane {
         contentArea.getStyleClass().add("content-area");
 
         contextBar = new ContextBar(this::refreshAllViews);
-        setTop(new VBox(new ExportImportBar(this::refreshCurrentView), contextBar));
+        var topRow = new BorderPane();
+        topRow.setLeft(new ExportImportBar(this::refreshCurrentView));
+        topRow.setRight(contextBar);
+        topRow.getStyleClass().add("top-bar");
+        setTop(topRow);
         setLeft(sidebar);
         setCenter(contentArea);
 
@@ -59,6 +63,8 @@ public class MainView extends BorderPane {
         Button dashboardBtn = createNavButton("Dashboard", "dashboard", DashboardView::new);
         dashboardBtn.getStyleClass().add("active");
         activeButton = dashboardBtn;
+
+        Button versionsBtn = createNavButton("Versions", "versions", () -> new VersionsView(this::refreshAllViews));
 
         Separator sep1 = new Separator();
         sep1.setPadding(new Insets(10, 0, 10, 0));
@@ -94,6 +100,7 @@ public class MainView extends BorderPane {
         sidebarBox.getChildren().addAll(
                 title,
                 dashboardBtn,
+                versionsBtn,
                 sep1,
                 dataLabel,
                 researchBtn,

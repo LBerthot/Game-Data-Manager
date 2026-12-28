@@ -5,11 +5,13 @@ import com.gamedata.domain.entity.DataVersion;
 import com.gamedata.domain.entity.PackageType;
 import com.gamedata.domain.entity.VersionDependency;
 import com.gamedata.persistence.repository.*;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -34,13 +36,7 @@ public class DataVersionService {
     private final VersionCopyService versionCopyService;
     private final VersionContextService versionContextService;
 
-    private final ItemRepository itemRepository;
-    private final MaterialRepository materialRepository;
-    private final ResearchRepository researchRepository;
-    private final AbilityRepository abilityRepository;
-    private final SkillRepository skillRepository;
-    private final CharacteristicRepository characteristicRepository;
-    private final ResourceTypeRepository resourceTypeRepository;
+    private final EntityManager entityManager;
 
     /** Result of a deletion: the UI needs to know whether the package went with it. */
     public record DeleteOutcome(DataVersion deletedVersion, boolean packageDeleted) {
@@ -89,6 +85,7 @@ public class DataVersionService {
             versionDependencyRepository.save(VersionDependency.builder()
                     .version(version)
                     .dependsOnVersion(dependency.getDependsOnVersion())
+                    .priority(dependency.getPriority())
                     .reason(dependency.getReason())
                     .build());
         }
@@ -183,18 +180,139 @@ public class DataVersionService {
     }
 
     /**
-     * Rows are deleted in FK order. Skill deletion cascades to links, actions and
-     * their distributions by design; abilities are purged explicitly first because
-     * their skill reference is nullable and would escape the cascade.
+     * Rows are bulk-deleted leaf-first in a fixed FK order. Bulk JPQL bypasses
+     * the persistence context entirely: no cascade interaction, no flush
+     * ordering — a purge must not depend on the state of in-memory collections.
+     * Join tables are cleaned with native SQL first since JPQL cannot address
+     * them. The persistence context is not updated — purged entities must not
+     * be reused within the same session afterwards.
      */
     private void purgeRows(Long versionId) {
-        itemRepository.deleteAll(itemRepository.findAllByVersionIdOrderByTierAscNameAsc(versionId));
-        materialRepository.deleteAll(materialRepository.findAllByVersionIdOrderByTierAscNameAsc(versionId));
-        researchRepository.deleteAll(researchRepository.findAllWithSkill(versionId));
-        abilityRepository.deleteAll(abilityRepository.findAllWithSkill(versionId));
-        skillRepository.deleteAll(skillRepository.findAllByVersionIdOrderByNameAsc(versionId));
-        characteristicRepository.deleteAll(characteristicRepository.findAllWithLinkedSkills(versionId));
-        resourceTypeRepository.deleteAll(resourceTypeRepository.findAllWithMaterials(versionId));
+        entityManager.createNativeQuery("DELETE FROM item_materials WHERE item_id IN (SELECT id FROM items WHERE version_id = :vid)").setParameter("vid", versionId).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM item_resource_types WHERE item_id IN (SELECT id FROM items WHERE version_id = :vid)").setParameter("vid", versionId).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM research_prerequisites WHERE research_id IN (SELECT id FROM researches WHERE version_id = :vid) OR prerequisite_id IN (SELECT id FROM researches WHERE version_id = :vid)").setParameter("vid", versionId).executeUpdate();
+        bulkDelete("ActionCharacteristicDistribution", versionId);
+        bulkDelete("SkillCharacteristicLink", versionId);
+        bulkDelete("Item", versionId);
+        bulkDelete("Material", versionId);
+        bulkDelete("Research", versionId);
+        bulkDelete("Ability", versionId);
+        bulkDelete("SkillAction", versionId);
+        bulkDelete("Skill", versionId);
+        bulkDelete("Characteristic", versionId);
+        bulkDelete("ResourceType", versionId);
+    }
+
+    private void bulkDelete(String entityName, Long versionId) {
+        entityManager.createQuery("DELETE FROM ".concat(entityName).concat(" e WHERE e.version.id = :vid"))
+                .setParameter("vid", versionId)
+                .executeUpdate();
+    }
+
+    // --- dependencies ---
+
+    @Transactional(readOnly = true)
+    public List<VersionDependency> findDependencies(Long versionId) {
+        return versionDependencyRepository.findByVersionIdWithTargets(versionId);
+    }
+
+    /**
+     * Declares a new dependency of the version. Rejected when the target is the
+     * version itself, belongs to the same package (a version already contains
+     * its ancestors' rows), duplicates an already-declared package, or closes a
+     * dependency cycle — the target transitively depending on this version.
+     * The new dependency is inserted just before the Core base layer, which
+     * always keeps the lowest priority.
+     */
+    @Transactional
+    public VersionDependency addDependency(Long versionId, Long dependsOnVersionId, String reason) {
+        if (versionId.equals(dependsOnVersionId)) {
+            throw new IllegalArgumentException("A version cannot depend on itself");
+        }
+        var version = dataVersionRepository.findById(versionId)
+                .orElseThrow(() -> new IllegalArgumentException("Version not found: ".concat(String.valueOf(versionId))));
+        var dependsOn = dataVersionRepository.findById(dependsOnVersionId)
+                .orElseThrow(() -> new IllegalArgumentException("Dependency version not found: ".concat(String.valueOf(dependsOnVersionId))));
+        if (version.getDataPackage().getId().equals(dependsOn.getDataPackage().getId())) {
+            throw new IllegalArgumentException("A version cannot depend on its own package");
+        }
+        if (!version.getDataPackage().getType().canDependOn(dependsOn.getDataPackage().getType())) {
+            throw new IllegalArgumentException("A ".concat(version.getDataPackage().getType().name()).concat(" cannot depend on a ")
+                    .concat(dependsOn.getDataPackage().getType().name()));
+        }
+        var existing = new ArrayList<>(versionDependencyRepository.findByVersionId(versionId));
+        existing.sort(java.util.Comparator.comparing(dep -> dep.getPriority() == null ? Integer.MAX_VALUE : dep.getPriority()));
+        for (var dependency : existing) {
+            if (dependency.getDependsOnVersion().getDataPackage().getId().equals(dependsOn.getDataPackage().getId())) {
+                throw new IllegalArgumentException("Package ".concat(dependsOn.getDataPackage().getCode()).concat(" is already a dependency"));
+            }
+        }
+        if (transitivelyDependsOn(dependsOnVersionId, versionId)) {
+            throw new IllegalArgumentException("Dependency cycle — ".concat(dependsOn.getDataPackage().getCode())
+                    .concat(" ").concat(dependsOn.getVersionCode()).concat(" already depends on this version"));
+        }
+
+        // Insert before the Core layer when present: user dependencies always
+        // outrank the base. Priorities are rewritten contiguously.
+        int insertAt = existing.size();
+        for (int i = 0; i < existing.size(); i++) {
+            if (DataPackage.CORE_CODE.equals(existing.get(i).getDependsOnVersion().getDataPackage().getCode())) {
+                insertAt = i;
+                break;
+            }
+        }
+        for (int i = insertAt; i < existing.size(); i++) {
+            existing.get(i).setPriority(i + 1);
+            versionDependencyRepository.save(existing.get(i));
+        }
+        var dependency = versionDependencyRepository.save(VersionDependency.builder()
+                .version(version)
+                .dependsOnVersion(dependsOn)
+                .priority(insertAt)
+                .reason(reason)
+                .build());
+        log.info("Version {} now depends on {} {} (priority {})", versionId,
+                dependsOn.getDataPackage().getCode(), dependsOn.getVersionCode(), insertAt);
+        return dependency;
+    }
+
+    /**
+     * Removes a dependency declaration. The Core dependency of a non-core
+     * package cannot be removed in this iteration — replacing the base layer
+     * comes with the resynchronisation flow.
+     */
+    @Transactional
+    public void removeDependency(Long dependencyId) {
+        var dependency = versionDependencyRepository.findById(dependencyId)
+                .orElseThrow(() -> new IllegalArgumentException("Dependency not found: ".concat(String.valueOf(dependencyId))));
+        var dependsOn = dependency.getDependsOnVersion();
+        if (DataPackage.CORE_CODE.equals(dependsOn.getDataPackage().getCode())
+                && !DataPackage.CORE_CODE.equals(dependency.getVersion().getDataPackage().getCode())) {
+            throw new IllegalStateException("The Core dependency cannot be removed — mods always build upon the core");
+        }
+        versionDependencyRepository.delete(dependency);
+        log.info("Dependency {} removed", dependencyId);
+    }
+
+    /** Walks the dependency closure of {@code versionId} looking for {@code searchedId} — a hit means a cycle. */
+    private boolean transitivelyDependsOn(Long versionId, Long searchedId) {
+        var visited = new java.util.HashSet<Long>();
+        var queue = new java.util.ArrayDeque<Long>();
+        queue.add(versionId);
+        while (!queue.isEmpty()) {
+            var current = queue.poll();
+            if (!visited.add(current)) {
+                continue;
+            }
+            for (var dependency : versionDependencyRepository.findByVersionId(current)) {
+                var next = dependency.getDependsOnVersion().getId();
+                if (next.equals(searchedId)) {
+                    return true;
+                }
+                queue.add(next);
+            }
+        }
+        return false;
     }
 
     // --- queries for the UI ---

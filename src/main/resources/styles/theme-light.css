@@ -259,6 +259,11 @@
     -fx-background-color: #e8e0d0;
 }
 
+/* Top row: menu + context indicator on a single strip */
+.top-bar {
+    -fx-background-color: #e8e0d0;
+}
+
 .menu {
     -fx-text-fill: #3d3d3d;
 }

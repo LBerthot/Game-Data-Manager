@@ -138,12 +138,15 @@ Audit du code existant réalisé avant la refonte (branche `feature/versioning` 
 
 ## Itération 3 — Packages & dépendances
 
-- [ ] `DataPackageService` : create (code unique, type, versions dont il dépend), update, liste
-- [ ] Création package : copie des rows de chaque version dépendante (origin = version source) + enregistrement des `VersionDependency`
-- [ ] Dépendances : add/remove avec détection de cycle transitive (réutiliser l'utilitaire de détection posé sur les prérequis en itération 0)
-- [ ] Vue "Versions" (sidebar) : arbre packages → versions ; actions (nouvelle version, fork, activer, supprimer, gérer dépendances) ; états visibles (activée, dernière, lecture seule)
-- [ ] Dialog "Nouveau package" (type, dépendances multiples)
-- [ ] Suppression package non-core avec confirmation explicite
+**Statut : implémentée — tests verts (345), en attente de validation manuelle**
+
+- [x] `DataPackageService` : create (code unique, type, versions dont il dépend), update, liste
+- [x] Création package : copie des rows de chaque version dépendante (origin = version source) + enregistrement des `VersionDependency` — multi-sources ordonnées, premier-déclaré-gagnant, Core obligatoire en couche basse, conflits détectés et confirmés
+- [x] Dépendances : add/remove avec détection de cycle transitive + priorité persistée (insertion avant la couche Core) ; retrait de la couche Core bloqué
+- [x] Vue "Versions" (sidebar) : arbre packages → versions ; actions (nouvelle version, fork, activer, supprimer, gérer dépendances) ; états visibles (activée, dernière, lecture seule) ; double-clic = switch
+- [x] Dialog "Nouveau package" (type, dépendances multiples ordonnées)
+- [x] Suppression package non-core avec confirmation explicite
+- [x] Fix purge : bulk deletes JPQL/natifs — le cascade JPA n'était pas fiable (ordonnancement intra-flush + resurrection cascade-persist)
 
 **Tests** — copie multi-dépendances, cycle, suppression package/version, cohérence de l'arbre.
 

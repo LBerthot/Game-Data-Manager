@@ -503,8 +503,29 @@
 }
 
 .context-bar {
-    -fx-background-color: #1e1e1e;
-    -fx-padding: 6 15;
+    -fx-padding: 0 15;
     -fx-spacing: 10;
     -fx-alignment: center-left;
+}
+
+.context-version-label {
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}
+
+.button-flat {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-size: 14px;
+    -fx-padding: 1 6;
+    -fx-cursor: hand;
+}
+
+.button-flat:hover {
+    -fx-border-color: #555555;
+    -fx-border-radius: 4;
+}
+
+.button-flat:disabled {
+    -fx-opacity: 0.75;
 }

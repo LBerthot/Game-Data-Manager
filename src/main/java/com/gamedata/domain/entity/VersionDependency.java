@@ -26,6 +26,10 @@ public class VersionDependency {
     @JoinColumn(name = "depends_on_version_id", nullable = false)
     private DataVersion dependsOnVersion;
 
+    /** Position in the declared dependency order — 0 is the highest priority, lower layers win less. */
+    @Column
+    private Integer priority;
+
     @Column(length = 500)
     private String reason;
 }
